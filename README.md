@@ -89,6 +89,36 @@ call, without sending the failed statement again.
   `Exception\ConnectionException`. Call it when the process stops using
   the client.
 
+## Work after the commit
+
+```php
+$guard->transaction($db, static function (SqlTransaction $tx) use ($orderId, $mailer): void {
+    $tx->execute('UPDATE orders SET status = ? WHERE id = ?', ['paid', $orderId]);
+    $tx->afterCommit(static fn () => $mailer->sendReceipt($orderId));
+});
+```
+
+`$mailer` is an application service. `SqlTransaction::afterCommit()`
+registers a callback to run once the server acknowledged the `COMMIT`
+and the transaction released its connection, so the callback sees the
+committed rows from any connection, the client it began on included.
+Callbacks run in registration order on the transaction's Fiber, inside
+`commit()`, and may suspend it. Registration is accepted from that Fiber
+while the transaction is active; otherwise it throws
+`Exception\TransactionException`. A rollback, a refused or
+unacknowledged `COMMIT`, `close()` and a transaction dropped without
+ending drop the callbacks unrun, and every ending clears the list. Every
+callback is attempted; when any throws, `commit()` throws
+`Exception\AfterCommitException` once they all ran, with the first
+failure as `getPrevious()`.
+
+Every client and transaction implements
+`Contract\ReportsDatabaseIdentity`: `databaseIdentity()` names the
+database it reaches as `dialect://host:port/database` (`mysql` or
+`postgresql`), from the configured values and without credentials. Equal
+identities are the same database; a link or transaction without the
+interface has an unknown identity.
+
 ## Failures
 
 Every persistence failure is an `Exception\SqlException`:
@@ -102,6 +132,10 @@ Every persistence failure is an `Exception\SqlException`:
 - **`Exception\TransactionException`** — transaction misuse: a statement
   on a transaction the server or the application already ended, nesting
   the driver refuses, or a failed `COMMIT`/`ROLLBACK`.
+
+`Exception\AfterCommitException` is not one of them: it reports a
+transaction that committed and an after-commit callback that threw, so
+retry or rollback handling for `SqlException` must not apply to it.
 
 `QueryException::isUniqueViolation()` is the portable unique-conflict
 classifier, true on every driver for PostgreSQL's SQLSTATE `23505` and

@@ -9,6 +9,7 @@ use Kinetis\Persistence\ConnectionOptions;
 use Kinetis\Persistence\Contract\MysqlLink;
 use Kinetis\Persistence\Contract\MysqlTransaction;
 use Kinetis\Persistence\Contract\PrefersPreparedStatements;
+use Kinetis\Persistence\Contract\ReportsDatabaseIdentity;
 use Kinetis\Persistence\Contract\ReportsJsonDepth;
 use Kinetis\Persistence\Contract\SqlInstrumentation;
 use Kinetis\Persistence\Exception\ConnectionException;
@@ -35,7 +36,7 @@ use PDOStatement;
  * ({@see PdoExecutionTrait::discardSession()}) and replaced on the next
  * call, unless $singleSession pins the client to the first one.
  */
-final class PdoMysqlClient implements MysqlLink, PrefersPreparedStatements, ReportsJsonDepth
+final class PdoMysqlClient implements MysqlLink, PrefersPreparedStatements, ReportsJsonDepth, ReportsDatabaseIdentity
 {
     use PdoExecutionTrait;
 
@@ -65,6 +66,12 @@ final class PdoMysqlClient implements MysqlLink, PrefersPreparedStatements, Repo
         self::assertDsnValue('database', $database);
     }
 
+    #[\Override]
+    public function databaseIdentity(): string
+    {
+        return "mysql://{$this->host}:{$this->port}/{$this->database}";
+    }
+
     /** Read from the current session's handshake, opening the session when none is open. */
     #[\Override]
     public function jsonDepth(): int
@@ -78,7 +85,7 @@ final class PdoMysqlClient implements MysqlLink, PrefersPreparedStatements, Repo
         /** @var PdoMysqlTransaction */
         return $this->startPdoTransaction(
             fn (PDO $pdo, PdoStatementCache $statements, Closure $endOwnership): PdoTransaction
-                => new PdoMysqlTransaction($pdo, $statements, $this->buildResult(...), $endOwnership, $this->instrumentation),
+                => new PdoMysqlTransaction($pdo, $statements, $this->buildResult(...), $endOwnership, $this->instrumentation, $this->databaseIdentity()),
         );
     }
 

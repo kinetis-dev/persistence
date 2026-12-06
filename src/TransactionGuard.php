@@ -64,6 +64,13 @@ final class TransactionGuard
      * across multiple calls that never reaches either commit() or
      * rollback() before the unit of work ends.
      *
+     * Three outcomes: the transaction committed and the callback's result
+     * is returned; it did not commit and the failure is thrown; or it
+     * committed and an after-commit callback threw, reported as
+     * {@see Exception\AfterCommitException} once every callback ran. The
+     * rollback attempted on that third outcome is a no-op on the ended
+     * transaction: the committed work stands.
+     *
      * The callback's own failure is what propagates. A rollback that
      * fails while handling it is logged, never thrown in its place, and
      * the transaction is untracked either way — leaving it tracked would

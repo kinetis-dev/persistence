@@ -26,7 +26,7 @@ final class PgsqlAsyncTransaction extends AbstractTransaction implements Postgre
         private readonly Closure $releaseConnection,
         ContainedSqlInstrumentation $instrumentation,
     ) {
-        parent::__construct($instrumentation);
+        parent::__construct($instrumentation, $client->databaseIdentity());
     }
 
     #[\Override]

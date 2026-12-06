@@ -29,7 +29,7 @@ final class MysqliAsyncTransaction extends AbstractTransaction implements MysqlT
         private readonly Closure $releaseConnection,
         ContainedSqlInstrumentation $instrumentation,
     ) {
-        parent::__construct($instrumentation);
+        parent::__construct($instrumentation, $client->databaseIdentity());
     }
 
     #[\Override]

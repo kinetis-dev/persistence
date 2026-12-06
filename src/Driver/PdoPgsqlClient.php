@@ -8,6 +8,7 @@ use Closure;
 use Kinetis\Persistence\ConnectionOptions;
 use Kinetis\Persistence\Contract\PostgresLink;
 use Kinetis\Persistence\Contract\PostgresTransaction;
+use Kinetis\Persistence\Contract\ReportsDatabaseIdentity;
 use Kinetis\Persistence\Contract\ReportsJsonDepth;
 use Kinetis\Persistence\Contract\PrefersPreparedStatements;
 use Kinetis\Persistence\Contract\SqlInstrumentation;
@@ -33,7 +34,7 @@ use PDOStatement;
  * ({@see PdoExecutionTrait::discardSession()}) and replaced on the next
  * call, unless $singleSession pins the client to the first one.
  */
-final class PdoPgsqlClient implements PostgresLink, PrefersPreparedStatements, ReportsJsonDepth
+final class PdoPgsqlClient implements PostgresLink, PrefersPreparedStatements, ReportsJsonDepth, ReportsDatabaseIdentity
 {
     use PdoExecutionTrait;
 
@@ -61,6 +62,12 @@ final class PdoPgsqlClient implements PostgresLink, PrefersPreparedStatements, R
         }
     }
 
+    #[\Override]
+    public function databaseIdentity(): string
+    {
+        return "postgresql://{$this->host}:{$this->port}/{$this->database}";
+    }
+
     /** PostgreSQL stores deeper JSON than json_decode() reads back, so the decoder's limit is the link's. */
     #[\Override]
     public function jsonDepth(): int
@@ -74,7 +81,7 @@ final class PdoPgsqlClient implements PostgresLink, PrefersPreparedStatements, R
         /** @var PdoPgsqlTransaction */
         return $this->startPdoTransaction(
             fn (PDO $pdo, PdoStatementCache $statements, Closure $endOwnership): PdoTransaction
-                => new PdoPgsqlTransaction($pdo, $statements, $this->buildResult(...), $endOwnership, $this->instrumentation),
+                => new PdoPgsqlTransaction($pdo, $statements, $this->buildResult(...), $endOwnership, $this->instrumentation, $this->databaseIdentity()),
         );
     }
 

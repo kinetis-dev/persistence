@@ -75,7 +75,7 @@ final class FakePdoClient implements MysqlLink
         /** @var PdoMysqlTransaction */
         return $this->startPdoTransaction(
             fn (PDO $pdo, PdoStatementCache $statements, Closure $endOwnership): PdoTransaction
-                => new PdoMysqlTransaction($pdo, $statements, $this->buildResult(...), $endOwnership, $this->instrumentation),
+                => new PdoMysqlTransaction($pdo, $statements, $this->buildResult(...), $endOwnership, $this->instrumentation, 'mysql://fake:3306/fake'),
         );
     }
 

@@ -8,6 +8,7 @@ use Closure;
 use Kinetis\Persistence\ConnectionOptions;
 use Kinetis\Persistence\Contract\PostgresLink;
 use Kinetis\Persistence\Contract\PostgresTransaction;
+use Kinetis\Persistence\Contract\ReportsDatabaseIdentity;
 use Kinetis\Persistence\Contract\ReportsJsonDepth;
 use Kinetis\Persistence\Contract\SqlInstrumentation;
 use Kinetis\Persistence\Contract\SqlResult;
@@ -61,7 +62,7 @@ use Throwable;
  * RoadRunner) where connections outlive requests; under PHP-FPM prefer
  * {@see PdoPgsqlClient} via SqlConnectionFactory's driver selection.
  */
-final class PgsqlAsyncClient implements PostgresLink, ReportsJsonDepth
+final class PgsqlAsyncClient implements PostgresLink, ReportsJsonDepth, ReportsDatabaseIdentity
 {
     private const string ABORTED_MESSAGE = 'The Postgres connection was closed with a statement in flight; whether the server ran it is unknown';
 
@@ -191,6 +192,12 @@ final class PgsqlAsyncClient implements PostgresLink, ReportsJsonDepth
             $sql,
             fn (PgsqlAsyncConnection $connection): SqlResult => $this->executeOn($connection, $query),
         );
+    }
+
+    #[\Override]
+    public function databaseIdentity(): string
+    {
+        return "postgresql://{$this->host}:{$this->port}/{$this->database}";
     }
 
     /** PostgreSQL stores deeper JSON than json_decode() reads back, so the decoder's limit is the link's. */

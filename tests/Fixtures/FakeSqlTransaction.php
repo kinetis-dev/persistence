@@ -10,6 +10,9 @@ use LogicException;
 
 final class FakeSqlTransaction implements SqlTransaction
 {
+    /** @var list<callable(): void> registered, never run: this fixture models no commit outcome */
+    public array $afterCommit = [];
+
     public bool $committed = false;
 
     public bool $rolledBack = false;
@@ -70,6 +73,11 @@ final class FakeSqlTransaction implements SqlTransaction
         if ($this->isActive()) {
             $this->rollback();
         }
+    }
+
+    public function afterCommit(callable $callback): void
+    {
+        $this->afterCommit[] = $callback;
     }
 
     public function isClosed(): bool

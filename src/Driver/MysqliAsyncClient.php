@@ -8,6 +8,7 @@ use Closure;
 use Kinetis\Persistence\ConnectionOptions;
 use Kinetis\Persistence\Contract\MysqlLink;
 use Kinetis\Persistence\Contract\MysqlTransaction;
+use Kinetis\Persistence\Contract\ReportsDatabaseIdentity;
 use Kinetis\Persistence\Contract\ReportsJsonDepth;
 use Kinetis\Persistence\Contract\SqlInstrumentation;
 use Kinetis\Persistence\Contract\SqlResult;
@@ -74,7 +75,7 @@ use Throwable;
  * construction, against the connection's actual charset — which this
  * client always sets explicitly (utf8mb4 unless configured otherwise).
  */
-final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth
+final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDatabaseIdentity
 {
     private const int POLL_BLOCK_MICROSECONDS = 1000;
 
@@ -190,6 +191,12 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth
         while (\count($this->connections) < $target) {
             $this->idle[] = $this->connect();
         }
+    }
+
+    #[\Override]
+    public function databaseIdentity(): string
+    {
+        return "mysql://{$this->host}:{$this->port}/{$this->database}";
     }
 
     /**

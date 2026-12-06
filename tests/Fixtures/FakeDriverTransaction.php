@@ -82,7 +82,7 @@ class FakeDriverTransaction extends AbstractTransaction implements MysqlTransact
 
     public function __construct(?SqlInstrumentation $instrumentation = null)
     {
-        parent::__construct(new ContainedSqlInstrumentation($instrumentation));
+        parent::__construct(new ContainedSqlInstrumentation($instrumentation), 'mysql://fake:3306/fake');
     }
 
     #[\Override]

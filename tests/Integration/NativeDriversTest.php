@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kinetis\Persistence\Tests\Integration;
 
 use Kinetis\Persistence\ConnectionOptions;
+use Kinetis\Persistence\Contract\ReportsDatabaseIdentity;
 use Kinetis\Persistence\Driver\MysqliAsyncClient;
 use Kinetis\Persistence\Driver\PgsqlAsyncClient;
 use Kinetis\Persistence\Exception\ConnectionException;
@@ -110,6 +111,21 @@ final class NativeDriversTest extends DriverCase
         $tx->rollback();
         self::assertSame(1, (int) $db->query('SELECT COUNT(*) AS c FROM drv_tx')->fetchRow()['c']);
 
+        $db->close();
+    }
+
+    #[DataProvider('drivers')]
+    public function test_a_transaction_reports_its_clients_database_identity(string $driver): void
+    {
+        $db = self::makeClient($driver);
+        \assert($db instanceof ReportsDatabaseIdentity);
+        $tx = $db->beginTransaction();
+
+        self::assertInstanceOf(ReportsDatabaseIdentity::class, $tx);
+        self::assertSame($db->databaseIdentity(), $tx->databaseIdentity());
+        self::assertStringStartsWith(self::isMysql($driver) ? 'mysql://' : 'postgresql://', $tx->databaseIdentity());
+
+        $tx->rollback();
         $db->close();
     }
 

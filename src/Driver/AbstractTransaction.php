@@ -8,8 +8,10 @@ use Closure;
 use Fiber;
 use Kinetis\Persistence\Contract\MysqlTransaction;
 use Kinetis\Persistence\Contract\PostgresTransaction;
+use Kinetis\Persistence\Contract\ReportsDatabaseIdentity;
 use Kinetis\Persistence\Contract\SqlResult;
 use Kinetis\Persistence\Contract\SqlTransaction;
+use Kinetis\Persistence\Exception\AfterCommitException;
 use Kinetis\Persistence\Exception\ConnectionException;
 use Kinetis\Persistence\Exception\QueryException;
 use Kinetis\Persistence\Exception\TransactionException;
@@ -49,6 +51,10 @@ use Throwable;
  * in flight settles it there, and the owner resuming with the connection
  * gone settles nothing a second time.
  *
+ * After-commit callbacks run only from {@see commit()}, once {@see end()}
+ * has returned with the COMMIT acknowledged and the connection released.
+ * Settling clears them, so every other way out drops them unrun.
+ *
  * The outcome recorded on the span is the truth and nothing softer:
  * `commit` only for a COMMIT the server acknowledged, `rollback` only
  * for a ROLLBACK it acknowledged, and `unknown` for everything else —
@@ -72,7 +78,7 @@ use Throwable;
  * @internal
  * @implements SqlTransaction<never>
  */
-abstract class AbstractTransaction implements SqlTransaction
+abstract class AbstractTransaction implements SqlTransaction, ReportsDatabaseIdentity
 {
     private const string INTERRUPTED_MESSAGE = 'The connection was taken out of service while this transaction was finishing; whether the server applied it is unknown';
 
@@ -96,15 +102,25 @@ abstract class AbstractTransaction implements SqlTransaction
     private ?SqlParamPreflight $preflight = null;
 
     /**
+     * Cleared by {@see settle()}, so a transaction that outlives its
+     * request holds nothing its callbacks captured.
+     *
+     * @var list<callable(): void>
+     */
+    private array $afterCommit = [];
+
+    /**
      * Records the owning Fiber and the begin moment for instrumentation.
      * Every concrete constructor calls this, since PHP never runs a
      * parent constructor implicitly.
      *
      * @param ContainedSqlInstrumentation $instrumentation The owning
      *     client's, so a transaction reports where its client does.
+     * @param non-empty-string $databaseIdentity The owning client's.
      */
     protected function __construct(
         private readonly ContainedSqlInstrumentation $instrumentation,
+        private readonly string $databaseIdentity,
     ) {
         $this->owner = Fiber::getCurrent();
         $this->instrumentationToken = $this->instrumentation->transactionStarted($this->system());
@@ -161,7 +177,37 @@ abstract class AbstractTransaction implements SqlTransaction
             );
         }
 
+        // Taken before end() because settling clears the list. end()
+        // returns only once the COMMIT was acknowledged and the connection
+        // and its Fiber entry were released; on any other outcome it
+        // throws and the callbacks go with this frame.
+        $callbacks = $this->afterCommit;
         $this->end(true);
+
+        $first = null;
+        $failures = 0;
+
+        foreach ($callbacks as $callback) {
+            try {
+                $callback();
+            } catch (Throwable $e) {
+                $first ??= $e;
+                $failures++;
+            }
+        }
+
+        if ($first !== null) {
+            throw new AfterCommitException($first, $failures);
+        }
+    }
+
+    #[\Override]
+    public function afterCommit(callable $callback): void
+    {
+        $this->assertOwner();
+        $this->assertActive();
+
+        $this->afterCommit[] = $callback;
     }
 
     /**
@@ -246,6 +292,12 @@ abstract class AbstractTransaction implements SqlTransaction
     public function isClosed(): bool
     {
         return !$this->isActive();
+    }
+
+    #[\Override]
+    public function databaseIdentity(): string
+    {
+        return $this->databaseIdentity;
     }
 
     /**
@@ -511,6 +563,7 @@ abstract class AbstractTransaction implements SqlTransaction
     private function settle(bool $discard, string $outcome): void
     {
         $this->settled = true;
+        $this->afterCommit = [];
 
         try {
             $this->release($discard);

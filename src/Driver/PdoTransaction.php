@@ -58,6 +58,8 @@ abstract class PdoTransaction extends AbstractTransaction
      *     client's result construction (dialects differ on lastInsertId).
      * @param Closure(bool): void $endOwnership Releases the client's
      *     connection back to its root link; the flag discards it.
+     * @param non-empty-string $databaseIdentity The owning client's: a PDO
+     *     handle does not say which server it reached.
      */
     public function __construct(
         PDO $pdo,
@@ -65,13 +67,14 @@ abstract class PdoTransaction extends AbstractTransaction
         Closure $buildResult,
         Closure $endOwnership,
         ContainedSqlInstrumentation $instrumentation,
+        string $databaseIdentity,
     ) {
         $this->pdo = $pdo;
         $this->statements = $statements;
         $this->buildResult = $buildResult;
         $this->endOwnership = $endOwnership;
 
-        parent::__construct($instrumentation);
+        parent::__construct($instrumentation, $databaseIdentity);
     }
 
     #[\Override]

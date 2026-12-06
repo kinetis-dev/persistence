@@ -34,7 +34,7 @@ final class FakePooledTransaction extends AbstractTransaction implements MysqlTr
         private readonly Closure $releaseConnection,
         ContainedSqlInstrumentation $instrumentation,
     ) {
-        parent::__construct($instrumentation);
+        parent::__construct($instrumentation, 'mysql://fake:3306/fake');
     }
 
     #[\Override]

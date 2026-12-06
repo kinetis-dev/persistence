@@ -30,6 +30,11 @@ namespace Kinetis\Persistence\Contract;
  * implicitly — see {@link https://kinetis.dev/docs/migrations.html} — and
  * the native driver cannot observe that, so keep DDL out of transactions.
  *
+ * afterCommit() defers work until the transaction's COMMIT has been
+ * acknowledged and its connection handed back, so a callback can read
+ * the committed rows through the root link. A transaction that ends any
+ * other way drops its callbacks without running them.
+ *
  * TTransaction passes the dialect through to SqlLink, so a
  * MysqlTransaction and the MysqlLink it also is agree on one
  * SqlLink<MysqlTransaction> ancestor, and likewise for Postgres.
@@ -42,6 +47,25 @@ interface SqlTransaction extends SqlLink
     public function commit(): void;
 
     public function rollback(): void;
+
+    /**
+     * Registers $callback to run once this transaction has committed.
+     *
+     * Accepted only while the transaction is active and only from its
+     * owner Fiber; otherwise Exception\TransactionException. Callbacks run
+     * in registration order on the owner Fiber, inside commit(), after the
+     * server acknowledged the COMMIT and the transaction released its
+     * connection, and they may suspend. Rollback, a refused or
+     * unacknowledged COMMIT, close() and the destructor drop them unrun,
+     * and every way the transaction ends clears the list.
+     *
+     * Every callback is attempted. When any throws, commit() then throws
+     * Exception\AfterCommitException, whose previous exception is the
+     * first failure: the transaction is committed all the same.
+     *
+     * @param callable(): void $callback
+     */
+    public function afterCommit(callable $callback): void;
 
     /**
      * Whether the transaction is still open. A driver that can see the
