@@ -14,6 +14,7 @@ use Kinetis\Persistence\Contract\SqlTransaction;
 use Kinetis\Persistence\Exception\AfterCommitException;
 use Kinetis\Persistence\Exception\ConnectionException;
 use Kinetis\Persistence\Exception\QueryException;
+use Kinetis\Persistence\Exception\TransactionAbortedException;
 use Kinetis\Persistence\Exception\TransactionException;
 use Throwable;
 
@@ -92,9 +93,10 @@ abstract class AbstractTransaction implements SqlTransaction, ReportsDatabaseIde
     /**
      * Postgres aborts the whole transaction on any statement error and
      * answers a later COMMIT with a ROLLBACK tag and no error, so the
-     * failure is recorded here and {@see commit()} refuses.
+     * first failure is recorded here and {@see commit()} refuses with it as
+     * the cause.
      */
-    private bool $aborted = false;
+    private ?QueryException $abortedBy = null;
 
     private mixed $instrumentationToken = null;
 
@@ -165,16 +167,15 @@ abstract class AbstractTransaction implements SqlTransaction, ReportsDatabaseIde
         $this->assertOwner();
         $this->assertActive();
 
-        if ($this->aborted) {
+        $abortedBy = $this->abortedBy;
+
+        if ($abortedBy !== null) {
             // Postgres has already discarded this transaction's work.
             // Ending it as a rollback and saying so is the only honest
             // answer; the server would report the COMMIT as successful.
             $this->end(false);
 
-            throw new TransactionException(
-                'Commit refused: a statement in this transaction failed, so the server has already '
-                . 'aborted it. The transaction is rolled back.',
-            );
+            throw new TransactionAbortedException($abortedBy);
         }
 
         // Taken before end() because settling clears the list. end()
@@ -416,7 +417,7 @@ abstract class AbstractTransaction implements SqlTransaction, ReportsDatabaseIde
             $result = $this->reported($sql, $statement);
         } catch (QueryException $e) {
             if ($this instanceof PostgresTransaction) {
-                $this->aborted = true;
+                $this->abortedBy ??= $e;
             }
 
             if ($this->isTerminalFailure($e)) {

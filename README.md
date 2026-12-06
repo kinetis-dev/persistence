@@ -132,6 +132,11 @@ Every persistence failure is an `Exception\SqlException`:
 - **`Exception\TransactionException`** — transaction misuse: a statement
   on a transaction the server or the application already ended, nesting
   the driver refuses, or a failed `COMMIT`/`ROLLBACK`.
+  - **`Exception\TransactionAbortedException`** — `commit()` on a
+    PostgreSQL transaction in which a statement failed. PostgreSQL aborts
+    the transaction at the first failed statement, so `commit()` rolls it
+    back: the outcome is known, and nothing was committed. `getPrevious()`
+    is the first statement's `QueryException`.
 
 `Exception\AfterCommitException` is not one of them: it reports a
 transaction that committed and an after-commit callback that threw, so
@@ -148,7 +153,9 @@ retried and the error is not suppressed.
 Let a unique key settle a race instead of reading before the write, since
 two requests can both find a value free, and catch the violation outside
 `TransactionGuard::transaction()`, which has already rolled the
-transaction back by then.
+transaction back by then. On PostgreSQL, a violation caught inside the
+transaction does not let the work go on: the server has aborted the
+transaction, and `commit()` throws `TransactionAbortedException`.
 
 ## Instrumentation
 

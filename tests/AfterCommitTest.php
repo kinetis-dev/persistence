@@ -10,6 +10,7 @@ use Fiber;
 use Kinetis\Persistence\Contract\SqlTransaction;
 use Kinetis\Persistence\Exception\AfterCommitException;
 use Kinetis\Persistence\Exception\QueryException;
+use Kinetis\Persistence\Exception\TransactionAbortedException;
 use Kinetis\Persistence\Exception\TransactionException;
 use Kinetis\Persistence\Tests\Fixtures\FakeDriverTransaction;
 use Kinetis\Persistence\Tests\Fixtures\FakePooledClient;
@@ -117,7 +118,7 @@ final class AfterCommitTest extends TestCase
 
                 return $transaction;
             },
-            static fn (SqlTransaction $tx): mixed => self::expectFailure(static fn (): mixed => $tx->commit(), TransactionException::class),
+            static fn (SqlTransaction $tx): mixed => self::expectFailure(static fn (): mixed => $tx->commit(), TransactionAbortedException::class),
         ];
         yield 'the server ending the transaction' => [
             $plain,

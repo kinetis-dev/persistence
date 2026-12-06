@@ -9,9 +9,11 @@ use Kinetis\Persistence\Contract\SqlInstrumentation;
 use Kinetis\Persistence\Driver\MysqlLockFailure;
 use Kinetis\Persistence\Exception\ConnectionException;
 use Kinetis\Persistence\Exception\QueryException;
+use Kinetis\Persistence\Exception\TransactionAbortedException;
 use Kinetis\Persistence\Exception\TransactionException;
 use Kinetis\Persistence\Tests\Fixtures\FakeDriverTransaction;
 use Kinetis\Persistence\Tests\Fixtures\FakePostgresDriverTransaction;
+use Kinetis\Persistence\Tests\Fixtures\RecordingSqlInstrumentation;
 use PHPUnit\Framework\TestCase;
 use Throwable;
 
@@ -377,26 +379,37 @@ final class TransactionStateTest extends TestCase
     /**
      * Postgres aborts the whole transaction on any statement error and
      * answers a later COMMIT with a ROLLBACK tag and no error, so the
-     * commit is refused and rolled back rather than reported as one.
+     * commit is refused and rolled back rather than reported as one. The
+     * cause is the first failure: every later statement fails only
+     * because the transaction is already aborted.
      */
-    public function test_a_query_failure_makes_a_postgres_commit_roll_back(): void
+    public function test_a_query_failure_makes_a_postgres_commit_roll_back_with_the_first_failure(): void
     {
-        $transaction = new FakePostgresDriverTransaction();
-        $transaction->failNextDispatch = new QueryException('relation does not exist');
+        $instrumentation = new RecordingSqlInstrumentation();
+        $transaction = new FakePostgresDriverTransaction($instrumentation);
+        $first = new QueryException('duplicate key value violates unique constraint', sqlState: '23505');
+        $second = new QueryException('current transaction is aborted', sqlState: '25P02');
 
-        try {
-            $transaction->query('SELECT * FROM missing');
-            self::fail('Expected the query failure to propagate.');
-        } catch (QueryException) {
+        foreach ([$first, $second] as $failure) {
+            $transaction->failNextDispatch = $failure;
+
+            try {
+                $transaction->query('INSERT INTO t VALUES (1)');
+                self::fail('Expected the query failure to propagate.');
+            } catch (QueryException) {
+            }
         }
 
         try {
             $transaction->commit();
             self::fail('Expected the commit to be refused.');
-        } catch (TransactionException) {
+        } catch (TransactionAbortedException $e) {
+            self::assertSame($first, $e->getPrevious());
         }
 
         self::assertSame([false], $transaction->finished);
+        self::assertSame([false], $transaction->released);
+        self::assertSame([['transaction-1', 'rollback']], $instrumentation->ended);
         self::assertFalse($transaction->isActive());
     }
 

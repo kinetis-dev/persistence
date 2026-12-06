@@ -11,6 +11,7 @@ use Kinetis\Persistence\Contract\SqlLink;
 use Kinetis\Persistence\Contract\SqlTransaction;
 use Kinetis\Persistence\Exception\ConnectionException;
 use Kinetis\Persistence\Exception\QueryException;
+use Kinetis\Persistence\Exception\TransactionAbortedException;
 use Kinetis\Persistence\Exception\TransactionException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Revolt\EventLoop;
@@ -110,28 +111,38 @@ final class TransactionOwnershipTest extends DriverCase
     /**
      * Postgres aborts the whole transaction on any statement error and
      * answers a later COMMIT with a ROLLBACK tag and no error. The
-     * commit is refused and rolled back rather than reported as one.
+     * commit is refused and rolled back rather than reported as one, with
+     * the first failure as its cause, not the statement the aborted
+     * transaction refused after it.
      */
     #[DataProvider('postgresDrivers')]
     public function test_a_postgres_commit_after_a_failed_statement_is_refused(string $driver): void
     {
         $db = self::makeClient($driver);
         self::createTable($db, $driver, 'tx_abort');
+        $db->query('CREATE UNIQUE INDEX tx_abort_s ON tx_abort (s)');
 
         $transaction = $db->beginTransaction();
         $transaction->execute('INSERT INTO tx_abort (s) VALUES (?)', ['before']);
 
         try {
-            $transaction->query('SELECT * FROM a_table_that_does_not_exist');
-            self::fail('Expected the failing statement to throw.');
+            $transaction->execute('INSERT INTO tx_abort (s) VALUES (?)', ['before']);
+            self::fail('Expected the duplicate insert to throw.');
+        } catch (QueryException $conflict) {
+            self::assertTrue($conflict->isUniqueViolation());
+        }
+
+        try {
+            $transaction->query('SELECT 1');
+            self::fail('Expected the aborted transaction to refuse the statement.');
         } catch (QueryException) {
         }
 
         try {
             $transaction->commit();
             self::fail('Expected the commit to be refused.');
-        } catch (TransactionException $e) {
-            self::assertStringContainsString('Commit refused', $e->getMessage());
+        } catch (TransactionAbortedException $e) {
+            self::assertSame($conflict, $e->getPrevious());
         }
 
         self::assertFalse($transaction->isActive());
