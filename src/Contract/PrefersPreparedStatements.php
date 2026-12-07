@@ -6,7 +6,7 @@ namespace Kinetis\Persistence\Contract;
 
 /**
  * Declares that this link is faster binding a value than reading it as a
- * literal in the SQL text — so a caller that could safely emit either
+ * literal in the SQL text, so a caller that could safely emit either
  * keeps binding on this link.
  *
  * Which way round that goes is a property of the driver, not the

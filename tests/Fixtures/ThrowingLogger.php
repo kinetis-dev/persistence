@@ -10,7 +10,7 @@ use Stringable;
 
 /**
  * Records every call like InMemoryLogger, but can be told to throw from
- * warning()/error() — proving TransactionGuard's cleanup keeps working
+ * warning()/error(), proving TransactionGuard's cleanup keeps working
  * even when the logger it reports through is itself broken. Records the
  * call before throwing, so a test can still see what was attempted.
  */

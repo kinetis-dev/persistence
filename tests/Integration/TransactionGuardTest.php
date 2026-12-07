@@ -12,7 +12,7 @@ use Psr\Log\NullLogger;
 use RuntimeException;
 
 /**
- * Real-backend coverage for TransactionGuard on every driver —
+ * Real-backend coverage for TransactionGuard on every driver:
  * commit-on-success, rollback-on-throw, a PostgreSQL transaction a caught
  * statement failure aborted, and rollbackDangling() closing a
  * transaction that was opened directly and never explicitly finished.

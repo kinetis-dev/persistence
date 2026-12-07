@@ -9,7 +9,7 @@ use PDOStatement;
 
 /**
  * Type-aware parameter binding for the PDO drivers, replacing
- * PDOStatement::execute(array) — which binds every value as a string.
+ * PDOStatement::execute(array), which binds every value as a string.
  * That string cast turns false into '' (rejected outright by Postgres
  * boolean columns) and loses the null/bool/int type information the
  * server-side prepare could otherwise use. Explicit PDO::PARAM_* types

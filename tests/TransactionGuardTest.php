@@ -105,7 +105,7 @@ final class TransactionGuardTest extends TestCase
 
     /**
      * A cleanup fault on one connection must never leak transactions and
-     * locks on every later tracked one — rollbackDangling() attempts
+     * locks on every later tracked one; rollbackDangling() attempts
      * every tracked transaction independently, and rethrows the first
      * failure only once they all have been.
      */
@@ -152,7 +152,7 @@ final class TransactionGuardTest extends TestCase
      * behavior: a warning()-log failure while reporting an already-
      * successful rollback must not misclassify that rollback as a
      * failure, must not prevent a later tracked transaction from being
-     * attempted, and must not surface as a failure at all — the rollback
+     * attempted, and must not surface as a failure at all; the rollback
      * succeeded, the logger just could not say so.
      */
     public function test_a_log_failure_reporting_a_successful_rollback_does_not_misclassify_it_or_block_a_later_one(): void
@@ -166,7 +166,7 @@ final class TransactionGuardTest extends TestCase
         $guard->beginTransaction($link);
 
         // Both rollbacks are expected to succeed; only the success log
-        // call is broken — so this must not throw at all.
+        // call is broken, so this must not throw at all.
         $guard->rollbackDangling();
 
         self::assertTrue($link->transactions[0]->rolledBack, 'the first transaction was still genuinely rolled back despite the logger failing to report it');
@@ -194,7 +194,7 @@ final class TransactionGuardTest extends TestCase
 
         try {
             $guard->rollbackDangling();
-            self::fail('Expected the close failure — it is still real.');
+            self::fail('Expected the close failure; it is still real.');
         } catch (LogicException) {
         }
 
@@ -203,7 +203,7 @@ final class TransactionGuardTest extends TestCase
     }
 
     /**
-     * Tracking is settled before any transaction is touched, not after —
+     * Tracking is settled before any transaction is touched, not after,
      * so a transaction a call already attempted, successfully or not, is
      * never retried by a later call.
      */
@@ -222,7 +222,7 @@ final class TransactionGuardTest extends TestCase
         }
 
         // If the failed transaction were still tracked, this call would
-        // attempt close() again — still toggled to fail — and throw a
+        // attempt close() again (still toggled to fail) and throw a
         // second time. It doesn't, because the first call already cleared
         // tracking regardless of the failure.
         $guard->rollbackDangling();
@@ -256,7 +256,7 @@ final class TransactionGuardTest extends TestCase
 
     /**
      * A rollback failure while handling an existing callback/commit
-     * failure must never silently replace it — $e, the reason cleanup
+     * failure must never silently replace it; $e, the reason cleanup
      * started in the first place, is always what's thrown.
      */
     public function test_transaction_preserves_the_original_failure_when_rollback_also_fails(): void
@@ -282,7 +282,7 @@ final class TransactionGuardTest extends TestCase
     }
 
     /**
-     * The commit-fails-plus-rollback-fails variant of the test above —
+     * The commit-fails-plus-rollback-fails variant of the test above:
      * both a callback failure and a commit failure enter the same catch
      * block in transaction(), and both were called out as needing
      * coverage, not only the callback one.
@@ -314,8 +314,8 @@ final class TransactionGuardTest extends TestCase
     /**
      * The real bug a prior fix still had: leaving a helper-managed
      * transaction tracked after its own rollback failed meant
-     * rollbackDangling() — run by the host from a `finally` when the unit
-     * of work ends — would retry it. If that retry also failed,
+     * rollbackDangling() (run by the host from a `finally` when the unit
+     * of work ends) would retry it. If that retry also failed,
      * rollbackDangling()'s own throw would silently replace whatever
      * exception was already propagating from transaction(), the exact
      * failure-erasing bug transaction() itself already guards against
@@ -337,8 +337,8 @@ final class TransactionGuardTest extends TestCase
                 self::fail('Expected a RuntimeException.');
             } finally {
                 // The host's end-of-unit cleanup: if the transaction were
-                // still tracked here, rollbackDangling() would retry it —
-                // still toggled to fail — and its own throw would replace
+                // still tracked here, rollbackDangling() would retry it
+                // (still toggled to fail), and its own throw would replace
                 // the RuntimeException currently propagating out of the
                 // try block above.
                 $guard->rollbackDangling();
@@ -374,7 +374,7 @@ final class TransactionGuardTest extends TestCase
     /**
      * The same end-of-unit proof, but with the configured logger itself
      * also broken (throwing from error()) on top of the callback and
-     * rollback both failing — a logging failure while handling an
+     * rollback both failing; a logging failure while handling an
      * existing primary failure must never replace it either, the same
      * way a rollback failure alone must not.
      */
@@ -403,7 +403,7 @@ final class TransactionGuardTest extends TestCase
     }
 
     /**
-     * A transaction the helper closes itself — commit or rollback — must
+     * A transaction the helper closes itself (commit or rollback) must
      * not remain tracked until request end; tracking should only ever
      * represent genuinely outstanding work.
      */
@@ -418,8 +418,8 @@ final class TransactionGuardTest extends TestCase
         // Toggled only now, after transaction() has already returned:
         // if this transaction were still tracked, rollbackDangling()
         // would call isActive() on it and that call would throw. Toggling
-        // it only after the fact — rather than relying on isActive()
-        // already correctly answering false — is what actually proves
+        // it only after the fact (rather than relying on isActive()
+        // already correctly answering false) is what actually proves
         // this transaction was untracked, not merely inert.
         $link->transactions[0]->failOnIsActive = true;
 

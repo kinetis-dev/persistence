@@ -18,7 +18,7 @@ final class PdoMysqlTransaction extends PdoTransaction implements MysqlTransacti
      * PDO::inTransaction() reports the status flag the server sent with
      * the last packet, and after a lock-wait timeout or a deadlock that
      * flag saying "still in a transaction" is not proof the server kept
-     * this transaction's work — see {@see MysqlLockFailure}. The
+     * this transaction's work; see {@see MysqlLockFailure}. The
      * conservative answer is the same one the native driver gives.
      */
     #[\Override]

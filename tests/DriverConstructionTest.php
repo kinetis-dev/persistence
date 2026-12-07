@@ -16,7 +16,7 @@ use ReflectionProperty;
 
 /**
  * Construction-time wiring contracts, no database needed: default ports,
- * the default ConnectionOptions fallback, and — most importantly — that
+ * the default ConnectionOptions fallback, and (most importantly) that
  * every driver rejects each individual option it documents as
  * unsupported (see docs/persistence.md's support matrix). Losing any one
  * entry from a driver's rejection list would silently turn a loud
@@ -97,7 +97,7 @@ final class DriverConstructionTest extends TestCase
     public static function supportedPerDriver(): iterable
     {
         // And the matrix right side up: options each driver must accept
-        // at construction (none of these connect yet — all drivers are
+        // at construction (none of these connect yet; all drivers are
         // lazy).
         yield 'mysqli accepts charset/collation/timeout/compression' => [
             MysqliAsyncClient::class,
@@ -158,22 +158,22 @@ final class DriverConstructionTest extends TestCase
         yield 'mysqli rejects verify-ca without a ca bundle' => [
             MysqliAsyncClient::class,
             new ConnectionOptions(sslMode: 'verify-ca'),
-            'The native mysqli driver needs $sslCa (a CA bundle path) for $sslMode "verify-ca" — there is nothing to verify the server certificate against without one.',
+            'The native mysqli driver needs $sslCa (a CA bundle path) for $sslMode "verify-ca"; there is nothing to verify the server certificate against without one.',
         ];
         yield 'pdo-mysql rejects verify-full without a ca bundle' => [
             PdoMysqlClient::class,
             new ConnectionOptions(sslMode: 'verify-full'),
-            'The PDO mysql driver needs $sslCa (a CA bundle path) for $sslMode "verify-full" — there is nothing to verify the server certificate against without one.',
+            'The PDO mysql driver needs $sslCa (a CA bundle path) for $sslMode "verify-full"; there is nothing to verify the server certificate against without one.',
         ];
         yield 'mysqli rejects a ca bundle under require' => [
             MysqliAsyncClient::class,
             new ConnectionOptions(sslMode: 'require', sslCa: '/certs/ca.pem'),
-            'The native mysqli driver would silently ignore $sslCa under $sslMode "require" — set $sslMode to "verify-ca" or "verify-full", or unset $sslCa.',
+            'The native mysqli driver would silently ignore $sslCa under $sslMode "require"; set $sslMode to "verify-ca" or "verify-full", or unset $sslCa.',
         ];
         yield 'pdo-mysql rejects a ca bundle with no ssl mode at all' => [
             PdoMysqlClient::class,
             new ConnectionOptions(sslCa: '/certs/ca.pem'),
-            'The PDO mysql driver would silently ignore $sslCa under $sslMode "unset" — set $sslMode to "verify-ca" or "verify-full", or unset $sslCa.',
+            'The PDO mysql driver would silently ignore $sslCa under $sslMode "unset"; set $sslMode to "verify-ca" or "verify-full", or unset $sslCa.',
         ];
     }
 
@@ -201,7 +201,7 @@ final class DriverConstructionTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage(
-            'ConnectionOptions $sslCert and $sslKey must be set together — a client certificate is '
+            'ConnectionOptions $sslCert and $sslKey must be set together; a client certificate is '
             . 'unusable without its private key, and vice versa.',
         );
         new ConnectionOptions(sslMode: 'require', sslCert: '/certs/client.pem');
@@ -293,7 +293,7 @@ final class DriverConstructionTest extends TestCase
 
     /**
      * The native clients build a real libpq connection string, where the
-     * same value is quotable — so they take it rather than refusing it.
+     * same value is quotable, so they take it rather than refusing it.
      */
     public function test_the_native_pgsql_client_accepts_a_value_pdo_cannot_represent(): void
     {

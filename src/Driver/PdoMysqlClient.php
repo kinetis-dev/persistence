@@ -20,13 +20,13 @@ use PDOStatement;
 
 /**
  * A blocking MySQL client over PDO, presenting the same MysqlLink
- * contract as the async driver — the boot-and-die fallback.
+ * contract as the async driver, the boot-and-die fallback.
  *
  * Under PHP-FPM a worker serves one request at a time and every request
  * pays a fresh connection, so an async client buys nothing there while
  * costing more CPU per query. This client is one lazily-opened PDO
  * connection doing native-speed blocking work; `concurrently()` fan-outs
- * still produce correct results — the queries simply run sequentially,
+ * still produce correct results; the queries simply run sequentially,
  * which for sub-millisecond queries is the faster trade.
  *
  * The connection is opened lazily and there is only ever one of it:
@@ -121,8 +121,8 @@ final class PdoMysqlClient implements MysqlLink, PrefersPreparedStatements, Repo
      * blocking anyway, so the rest is read here rather than paid for
      * with a discarded session and a fresh connection.
      *
-     * A later result set can carry the server's own error — what a
-     * procedure raising SIGNAL after a SELECT produces — which is a
+     * A later result set can carry the server's own error (what a
+     * procedure raising SIGNAL after a SELECT produces), which is a
      * query failure like any other and is reported as one.
      */
     private function drain(PDOStatement $statement): bool
@@ -186,7 +186,7 @@ final class PdoMysqlClient implements MysqlLink, PrefersPreparedStatements, Repo
             // \Pdo\Mysql::ATTR_*, not the equivalent PDO::MYSQL_ATTR_*
             // constants: the two carry identical values, the older form
             // is deprecated as of PHP 8.5, and \Pdo\Mysql resolves on
-            // this package's PHP 8.4 floor — so the new form needs no
+            // this package's PHP 8.4 floor, so the new form needs no
             // version gate.
             $attributes[\Pdo\Mysql::ATTR_COMPRESS] = true;
         }
@@ -195,13 +195,13 @@ final class PdoMysqlClient implements MysqlLink, PrefersPreparedStatements, Repo
             // "require" encrypts without verifying the peer;
             // "verify-ca"/"verify-full" verify against the CA bundle.
             // mysqlnd's verification also checks the hostname, so
-            // verify-ca behaves as verify-full here — stricter than
+            // verify-ca behaves as verify-full here, stricter than
             // asked, never looser.
             //
             // The SSL_CA attribute is always present: mysqlnd only
-            // initiates TLS when a substantive SSL attribute is set —
-            // VERIFY_SERVER_CERT alone leaves the connection in
-            // plaintext — and an empty CA path is the minimal trigger
+            // initiates TLS when a substantive SSL attribute is set
+            // (VERIFY_SERVER_CERT alone leaves the connection in
+            // plaintext), and an empty CA path is the minimal trigger
             // for the no-verification mode.
             $attributes[\Pdo\Mysql::ATTR_SSL_VERIFY_SERVER_CERT] = $this->options->sslMode !== 'require';
             $attributes[\Pdo\Mysql::ATTR_SSL_CA] = $this->options->sslCa ?? '';

@@ -14,7 +14,7 @@ use Kinetis\Persistence\Driver\PgsqlAsyncClient;
 
 /**
  * Builds a database client from a {@see ConnectionDefinition}, choosing
- * the driver that fits the runtime — every client implements the
+ * the driver that fits the runtime; every client implements the
  * {@see MysqlLink}/{@see PostgresLink} contracts, so TransactionGuard,
  * the query builder, and application code are driver-agnostic.
  *
@@ -22,7 +22,7 @@ use Kinetis\Persistence\Driver\PgsqlAsyncClient;
  *
  * - `auto`: the native async driver when `frankenphp_handle_request()`
  *   exists (FrankenPHP worker mode) or `RR_MODE=http` (RoadRunner), PDO
- *   everywhere else — PHP-FPM and AWS Lambda included (see
+ *   everywhere else, PHP-FPM and AWS Lambda included (see
  *   {@link https://kinetis.dev/docs/persistence.html} for what Lambda needs
  *   before `native` is the right choice there). Native is the measured
  *   default for the supported persistent-worker targets, FrankenPHP and
@@ -40,7 +40,7 @@ use Kinetis\Persistence\Driver\PgsqlAsyncClient;
  *   {@see PdoPgsqlClient}).
  *
  * Each driver translates the canonical {@see ConnectionOptions} to its
- * native mechanism and rejects — loudly, at construction — any option it
+ * native mechanism and rejects (loudly, at construction) any option it
  * cannot honor. {@see ConnectionOptions::$maxConnections} caps the async
  * drivers' fan-out width; the PDO drivers are a single connection.
  *
@@ -108,7 +108,7 @@ final class SqlConnectionFactory
 
     /**
      * Warming connects right here, so a wrong definition fails at boot
-     * instead of on the first query — and under a persistent worker
+     * instead of on the first query, and under a persistent worker
      * (FrankenPHP or RoadRunner) the boot-time connect is what keeps
      * mysqli fds numbered below FD_SETSIZE (see
      * MysqliAsyncClient::warmUp()).
@@ -127,7 +127,7 @@ final class SqlConnectionFactory
     /**
      * The whole of `auto`: `native` when `frankenphp_handle_request()`
      * exists or `RR_MODE=http` is set, `pdo` for every other runtime.
-     * Those two signals are the entire rule — no other environment
+     * Those two signals are the entire rule; no other environment
      * selects `native` by default, however long its PHP process lives.
      * AWS Lambda gets `pdo` here; a deployment wanting otherwise selects
      * `native` explicitly.

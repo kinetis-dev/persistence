@@ -12,8 +12,8 @@ use Closure;
  * the SqlLink execute() contract use into whatever a native driver
  * needs: an escaped literal for mysqli (whose async mode has no
  * server-side bind step), or "$1".."$n" for pg_send_query_params. Which
- * "?" is a placeholder — as opposed to data inside a quoted region, a
- * comment, or a Postgres dollar-quoted string — is decided once, ahead
+ * "?" is a placeholder (as opposed to data inside a quoted region, a
+ * comment, or a Postgres dollar-quoted string) is decided once, ahead
  * of any rewrite, by {@see SqlPlaceholderScanner::split()}. "??" is
  * execute()'s published escape for a literal, non-placeholder "?", which
  * that scan resolves the same way; query() takes complete SQL and never
@@ -24,7 +24,7 @@ use Closure;
  * recognized "?", and the value kinds a driver can put on the wire
  * ({@see assertPositionalKeys()}, {@see assertParameterCount()},
  * {@see assertBindableValues()}). {@see SqlParamPreflight} is what runs
- * them — in that order, and ahead of everything a driver does. The PDO
+ * them, in that order, and ahead of everything a driver does. The PDO
  * drivers rewrite nothing and are held to all three, which is what puts
  * callers of all four drivers on one contract.
  *
@@ -34,7 +34,7 @@ final class SqlParamInterpolator
 {
     /**
      * Rewrites a query the pre-flight has already settled, encoding each
-     * accepted value into the fragment that replaces its "?" — the
+     * accepted value into the fragment that replaces its "?": the
      * native drivers' half of {@see SqlParamPreflight}'s outcome. The
      * PDO drivers rewrite nothing (a native prepare hands the query to
      * the server unchanged) and read the same outcome's values straight
@@ -66,8 +66,8 @@ final class SqlParamInterpolator
      * MySQL/MariaDB and PostgreSQL alike.
      *
      * A `(string)` cast cannot do that. PHP's float-to-string cast is
-     * governed by the `precision` INI setting — 14 significant digits by
-     * default — so `0.1 + 0.2` casts to `0.3` and the microsecond
+     * governed by the `precision` INI setting (14 significant digits by
+     * default), so `0.1 + 0.2` casts to `0.3` and the microsecond
      * timestamp `1726480000.123456` to `1726480000.1235`: the value the
      * caller bound and the value the server stores are different
      * numbers. `json_encode()`, `var_export()` and `serialize()` only
@@ -79,7 +79,7 @@ final class SqlParamInterpolator
      *
      * 17 significant digits is what makes any binary64 round-trip
      * exactly, and `%G` drops the trailing zeros that leaves on the
-     * values needing fewer — `1.0` stays `1`, `1726480000.123456` stays
+     * values needing fewer: `1.0` stays `1`, `1726480000.123456` stays
      * itself. What printf gives up in exchange is locale independence:
      * it spells the decimal separator the way `LC_NUMERIC` does, and a
      * comma would turn one bound value into two SQL expressions. The
@@ -105,7 +105,7 @@ final class SqlParamInterpolator
      * The positional-arity rule every driver holds callers to: exactly
      * one argument per "?" {@see SqlPlaceholderScanner::split()}
      * recognized, no more and no fewer. A driver accepting any other
-     * number would have to invent a value or drop one — see
+     * number would have to invent a value or drop one; see
      * {@see PdoStatementCache} for what inventing one costs on a
      * statement being reused.
      *
@@ -131,7 +131,7 @@ final class SqlParamInterpolator
     /**
      * The keying half of the same contract, asserted in one place so
      * the PDO and native drivers cannot read the same array
-     * differently: $params is a list — keys 0..n-1, in the order the
+     * differently: $params is a list: keys 0..n-1, in the order the
      * "?" placeholders appear.
      *
      * A non-list means something different to each driver family.
@@ -145,7 +145,7 @@ final class SqlParamInterpolator
      *
      * Reindexing with array_values() would make both agree on an
      * argument list the caller never wrote, which is the mistake worth
-     * seeing rather than absorbing — so a non-list is rejected, ahead
+     * seeing rather than absorbing, so a non-list is rejected, ahead
      * of any prepare, interpolation or dispatch.
      *
      * @param array<array-key, mixed> $params
@@ -167,7 +167,7 @@ final class SqlParamInterpolator
     /**
      * The value half of the same contract, and the last gate before a
      * driver commits to anything: every argument is one of the five
-     * kinds Kinetis puts on the wire — null, bool, int, finite float,
+     * kinds Kinetis puts on the wire: null, bool, int, finite float,
      * string. The whole list is read before any of it is encoded,
      * bound or prepared, so a call carrying one unsupported value
      * leaves no statement prepared, no position bound and no row
@@ -186,8 +186,8 @@ final class SqlParamInterpolator
      *
      * One rule is dialect-scoped: Postgres carries text parameters as C
      * strings, so a string holding a NUL byte would reach the server
-     * truncated at that byte. MySQL transmits it intact — escaped by
-     * real_escape_string, bound as binary by PDO — and VARBINARY/BLOB
+     * truncated at that byte. MySQL transmits it intact (escaped by
+     * real_escape_string, bound as binary by PDO), and VARBINARY/BLOB
      * columns legitimately hold one.
      *
      * A rejection names the position and the type, never the value.

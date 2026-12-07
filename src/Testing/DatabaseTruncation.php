@@ -11,7 +11,7 @@ use PHPUnit\Framework\Attributes\Before;
 /**
  * Isolates each test by emptying the tables it names, before it runs.
  *
- * Real DELETEs against real tables, holding no transaction of its own —
+ * Real DELETEs against real tables, holding no transaction of its own,
  * so it works for code that opens its own transactions, and on every
  * driver.
  *
@@ -40,7 +40,7 @@ trait DatabaseTruncation
     abstract protected function databaseLink(): SqlLink;
 
     /**
-     * Emptied before each test, in the given order — list child tables
+     * Emptied before each test, in the given order; list child tables
      * before their parents where foreign keys would otherwise block the
      * delete.
      *

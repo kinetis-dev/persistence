@@ -5,7 +5,7 @@ parameters:
 
     ignoreErrors:
         # This trait exists for *consumers'* test suites, so nothing in
-        # src/ will ever use it — "used zero times" is its permanent,
+        # src/ will ever use it; "used zero times" is its permanent,
         # correct state here, not a sign of dead code. It is exercised
         # against a real database by this package's own
         # tests/Integration/DatabaseTruncationTest, which PHPStan's

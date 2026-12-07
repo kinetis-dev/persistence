@@ -9,7 +9,7 @@ use PDO;
 use PDOStatement;
 
 /**
- * The prepared-statement memo both PDO execution paths keep — a
+ * The prepared-statement memo both PDO execution paths keep: a
  * client's, living as long as its connection ({@see PdoExecutionTrait}),
  * and a transaction's own, living as long as it owns the handle
  * ({@see PdoTransaction}).
@@ -23,7 +23,7 @@ use PDOStatement;
  *
  * Reuse is also why nothing reaches this class unchecked. A PDOStatement
  * keeps whatever was last bound to it, and {@see PdoParamBinder} binds
- * only the values it is given — so on a reused statement the leftovers
+ * only the values it is given, so on a reused statement the leftovers
  * from an earlier execution would stand in for whatever the current one
  * left unbound, running "SELECT ?, ?" with [3] as if it were [3, 2]
  * where a freshly prepared statement would have been rejected outright.
@@ -40,8 +40,8 @@ final class PdoStatementCache
      * Beyond this many distinct SQL strings the whole memo is dropped.
      * A workload that interpolates values into its SQL instead of
      * binding would otherwise grow it without limit; a full reset is
-     * crude but keeps the steady state — a bounded set of parameterized
-     * statements — at exactly one prepare each.
+     * crude but keeps the steady state (a bounded set of parameterized
+     * statements) at exactly one prepare each.
      */
     private const int MAX_ENTRIES = 256;
 
@@ -49,8 +49,8 @@ final class PdoStatementCache
     private array $entries = [];
 
     /**
-     * Binds and executes $query — preparing its SQL, or reusing the
-     * statement already prepared for that exact text — and returns the
+     * Binds and executes $query (preparing its SQL, or reusing the
+     * statement already prepared for that exact text) and returns the
      * executed statement for the caller's own result construction.
      */
     public function execute(PDO $pdo, PreflightedQuery $query): PDOStatement

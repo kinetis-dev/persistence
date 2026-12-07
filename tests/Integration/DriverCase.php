@@ -23,7 +23,7 @@ use Revolt\EventLoop;
  *
  * CI provides the env in two places: the Integration workflow's
  * persistence job (both MySQL flavors + Postgres) and the SonarQube
- * coverage job — the latter is what makes this real driver exercise
+ * coverage job; the latter is what makes this real driver exercise
  * count as measured coverage rather than out-of-band verification.
  */
 abstract class DriverCase extends TestCase
@@ -68,7 +68,7 @@ abstract class DriverCase extends TestCase
         $host = \getenv('POSTGRES_HOST');
 
         if ($host === false) {
-            self::markTestSkipped('POSTGRES_HOST is not set — real-backend driver tests are environment-gated.');
+            self::markTestSkipped('POSTGRES_HOST is not set; real-backend driver tests are environment-gated.');
         }
 
         return [
@@ -88,7 +88,7 @@ abstract class DriverCase extends TestCase
         $host = \getenv('MYSQL_HOST');
 
         if ($host === false) {
-            self::markTestSkipped('MYSQL_HOST is not set — real-backend driver tests are environment-gated.');
+            self::markTestSkipped('MYSQL_HOST is not set; real-backend driver tests are environment-gated.');
         }
 
         return [
@@ -101,7 +101,7 @@ abstract class DriverCase extends TestCase
     }
 
     /**
-     * The server's own id for the session $db is running on —
+     * The server's own id for the session $db is running on:
      * CONNECTION_ID() on MySQL, pg_backend_pid() on Postgres. It is what
      * makes "the same connection" and "a different one" the server's
      * answer rather than the client's claim.
@@ -126,7 +126,7 @@ abstract class DriverCase extends TestCase
     }
 
     /**
-     * The same Fiber fan-out shape Kinetis\Async\concurrently() uses —
+     * The same Fiber fan-out shape Kinetis\Async\concurrently() uses,
      * inlined here so this package's tests don't depend on the framework
      * helper's presence.
      *

@@ -12,14 +12,14 @@ use ReflectionObject;
 
 /**
  * The PDO drivers memoize prepared statements, and say so by carrying
- * PrefersPreparedStatements — which is what tells a caller such as
+ * PrefersPreparedStatements, which is what tells a caller such as
  * kinetis/query-builder to bind a value rather than write it into the
  * SQL. The two have to stay in step: a driver that stopped reusing
  * statements while still carrying the marker would send callers down the
  * slower path of the two.
  *
  * Reuse is asserted against the cache itself rather than a timing, which
- * is the only way to observe it deterministically — repeating a statement
+ * is the only way to observe it deterministically; repeating a statement
  * is faster, but not by an amount a test can depend on.
  */
 final class PreparedStatementReuseTest extends DriverCase
@@ -128,7 +128,7 @@ final class PreparedStatementReuseTest extends DriverCase
     /**
      * A transaction owns its own PDO handle for its lifetime, so it keeps
      * its own cache. Without one it would prepare on every call, and
-     * binding — the path the marker sends callers down — would cost two
+     * binding (the path the marker sends callers down) would cost two
      * round trips per query instead of one.
      */
     #[DataProvider('pdoDrivers')]

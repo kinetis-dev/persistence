@@ -20,7 +20,7 @@ use Throwable;
  * client-to-server bytes in small chunks with a pause between them, so
  * the client fills the pipe and has to wait for writable events. The
  * relay is a separate process, which is what makes a regression fail
- * this test rather than deadlock it — a synchronous flush still
+ * this test rather than deadlock it; a synchronous flush still
  * completes, just with the loop stopped for its whole duration.
  *
  * That is the discriminator: a repeating callback samples the clock
@@ -43,7 +43,7 @@ final class PgsqlBackpressureTest extends DriverCase
 {
     /**
      * Enough to outgrow libpq's output buffer, the relay's receive
-     * window and both kernel socket buffers several times over — half
+     * window and both kernel socket buffers several times over; half
      * this already leaves nothing for a writable event to do.
      */
     private const int PAYLOAD_BYTES = 8 * 1024 * 1024;

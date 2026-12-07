@@ -107,7 +107,7 @@ final class TransactionStateTest extends TestCase
      * A COMMIT the server refused leaves the transaction's outcome and
      * the connection's state unknown, so the transaction ends, the
      * connection is discarded rather than handed to the next caller, and
-     * the span says unknown — neither the commit that was asked for nor
+     * the span says unknown: neither the commit that was asked for nor
      * a rollback anything confirmed.
      */
     public function test_a_failing_finish_ends_and_discards_the_connection(): void
@@ -132,7 +132,7 @@ final class TransactionStateTest extends TestCase
 
     /**
      * With the finish itself fine, the release failure is the whole
-     * story — and the span still records the commit the server
+     * story, and the span still records the commit the server
      * acknowledged: handing the connection back is not part of it.
      */
     public function test_a_failing_release_is_reported(): void
@@ -198,7 +198,7 @@ final class TransactionStateTest extends TestCase
      * A transaction the server ended underneath the object settles the
      * first time anything asks: no statement goes on the wire, the
      * connection is handed back once, and the object refuses work
-     * afterwards — so a caller that trusts the answer and never closes
+     * afterwards, so a caller that trusts the answer and never closes
      * it leaves nothing stranded.
      */
     public function test_inspecting_a_server_ended_transaction_settles_it(): void
@@ -298,8 +298,8 @@ final class TransactionStateTest extends TestCase
 
     /**
      * A server that ends the transaction with the statement it just
-     * answered — a deadlock it resolved by rolling the whole thing back
-     * — settles the transaction there, so the write a caller tries next
+     * answered (a deadlock it resolved by rolling the whole thing back)
+     * settles the transaction there, so the write a caller tries next
      * is refused instead of running in autocommit.
      */
     public function test_a_statement_failure_that_ended_the_transaction_settles_it(): void
@@ -338,7 +338,7 @@ final class TransactionStateTest extends TestCase
 
     /**
      * The same for a statement that succeeded and ended the transaction
-     * anyway — MySQL's implicit commit on DDL, where a driver can see
+     * anyway: MySQL's implicit commit on DDL, where a driver can see
      * it.
      */
     public function test_a_successful_statement_that_ended_the_transaction_settles_it(): void
@@ -432,8 +432,8 @@ final class TransactionStateTest extends TestCase
     /**
      * The interruption a request boundary produces: the owner is
      * suspended on a COMMIT it will never hear back about, and the
-     * request ends. isActive() still reports the transaction live —
-     * settling is what closing it means — and close() takes the
+     * request ends. isActive() still reports the transaction live
+     * (settling is what closing it means), and close() takes the
      * connection out of service. The owner comes back to a
      * ConnectionException, and between the two of them the connection
      * is released once and the span closed once, as unknown: the server
@@ -498,8 +498,8 @@ final class TransactionStateTest extends TestCase
     }
 
     /**
-     * A failure the driver calls terminal for its connection — MySQL's
-     * lock-wait timeout and deadlock ({@see MysqlLockFailure}) — ends
+     * A failure the driver calls terminal for its connection (MySQL's
+     * lock-wait timeout and deadlock; see {@see MysqlLockFailure}) ends
      * the transaction, discards the connection rather than pooling one
      * the server may have rolled back under, and records the outcome as
      * the unknown it is.

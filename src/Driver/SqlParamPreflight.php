@@ -6,7 +6,7 @@ namespace Kinetis\Persistence\Driver;
 
 /**
  * The parameter pre-flight every driver runs as the first thing
- * `execute()` does — ahead of its instrumentation span, its connection pool,
+ * `execute()` does, ahead of its instrumentation span, its connection pool,
  * the connection itself, the prepared-statement memo and any session or
  * server state. Keying, count and value kind are all decided here
  * ({@see SqlParamInterpolator::assertPositionalKeys()},
@@ -20,7 +20,7 @@ namespace Kinetis\Persistence\Driver;
  * That ordering is the contract, not an optimization. A driver that
  * validated on the way *through* execution would report an unreachable
  * server for a query it was never going to send, and would report it
- * differently depending on whether its pool happened to be warm — so
+ * differently depending on whether its pool happened to be warm, so
  * the same mistake would read as `QueryException` on one call and
  * `ConnectionException` on the next.
  *
@@ -28,7 +28,7 @@ namespace Kinetis\Persistence\Driver;
  * dialect: the two disagree on enough lexical detail that which "?" is
  * a placeholder is a dialect question ({@see SqlPlaceholderScanner}).
  * What comes out is a {@see PreflightedQuery} the execution layer
- * consumes — the later layer may read that decision, and never makes it.
+ * consumes; the later layer may read that decision, and never makes it.
  *
  * @internal
  */
@@ -38,8 +38,8 @@ final class SqlParamPreflight
      * Beyond this many distinct SQL strings the whole memo is dropped.
      * A workload that interpolates values into its SQL instead of
      * binding would otherwise grow it without limit; a full reset is
-     * crude but keeps the steady state — a bounded set of parameterized
-     * statements — at exactly one scan each.
+     * crude but keeps the steady state (a bounded set of parameterized
+     * statements) at exactly one scan each.
      */
     private const int MAX_ENTRIES = 256;
 

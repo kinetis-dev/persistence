@@ -18,8 +18,8 @@ use PDO;
 use PDOStatement;
 
 /**
- * A client running {@see PdoExecutionTrait} — the shared body both PDO
- * clients are — against in-memory SQLite connections, so the rules the
+ * A client running {@see PdoExecutionTrait} (the shared body both PDO
+ * clients are) against in-memory SQLite connections, so the rules the
  * trait owns can be proven without a MySQL or Postgres server: while a
  * transaction holds the session, the root link refuses every statement;
  * a discarded session is replaced on the next call, or closes the client
@@ -32,7 +32,7 @@ use PDOStatement;
  *
  * $open stands in for the real clients' DSN and attributes: it is called
  * once per session, so a replacement session is a distinct PDO handle
- * over a distinct database — which is also what "the work went with the
+ * over a distinct database, which is also what "the work went with the
  * discarded session" looks like here.
  */
 final class FakePdoClient implements MysqlLink

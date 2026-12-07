@@ -39,7 +39,7 @@ final class PgsqlAsyncConnection
      * Whether libpq may still be mid-exchange on this connection: a
      * statement dispatched and not yet drained, or a COPY the server is
      * streaming. Closing such a connection means reading every
-     * outstanding result first, which is a blocking wait — see
+     * outstanding result first, which is a blocking wait; see
      * {@see PgsqlAsyncClient} for what it takes to avoid it.
      */
     public bool $protocolBusy = false;
@@ -59,7 +59,7 @@ final class PgsqlAsyncConnection
     /** The statement in flight, so a result error reaches the caller carrying its SQL. */
     public string $sql = '';
 
-    /** The first result of the statement being drained — the only one a call may produce. */
+    /** The first result of the statement being drained, the only one a call may produce. */
     public ?Result $firstResult = null;
 
     /** How many results the statement being drained has produced, errors included. */
@@ -75,7 +75,7 @@ final class PgsqlAsyncConnection
 
     /**
      * @param resource $socket libpq's own descriptor, exported by
-     *     pg_socket() — what the watchers above watch, and what
+     *     pg_socket(): what the watchers above watch, and what
      *     stream_set_blocking() reaches PQsetnonblocking() through.
      * @param Socket $transport The same descriptor as ext-sockets sees
      *     it, imported once the handshake settled so disposal can shut

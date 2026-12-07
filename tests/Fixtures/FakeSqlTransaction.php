@@ -20,7 +20,7 @@ final class FakeSqlTransaction implements SqlTransaction
     /** Set to make commit() blow up, exercising the guard's error path. */
     public bool $failOnCommit = false;
 
-    /** Set to make isActive() blow up — a real driver's inspection call can fail too. */
+    /** Set to make isActive() blow up; a real driver's inspection call can fail too. */
     public bool $failOnIsActive = false;
 
     /** Set to make rollback() blow up, leaving the transaction's own state uncertain. */

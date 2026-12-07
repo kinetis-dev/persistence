@@ -159,7 +159,7 @@ final class SqlInstrumentationContainmentTest extends TestCase
 
     /**
      * A contained failure is reported once per moment, naming the moment
-     * and both classes — never the exception's message, which can carry
+     * and both classes, never the exception's message, which can carry
      * SQL text.
      */
     public function test_a_contained_failure_is_reported_without_its_message(): void

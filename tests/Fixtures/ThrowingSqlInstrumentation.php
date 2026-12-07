@@ -10,7 +10,7 @@ use Throwable;
 
 /**
  * An instrumentation failing at every moment, counting each attempt so a
- * case can tell the driver did report — and carried on regardless.
+ * case can tell the driver did report, and carried on regardless.
  */
 final class ThrowingSqlInstrumentation implements SqlInstrumentation
 {

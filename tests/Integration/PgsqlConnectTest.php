@@ -56,7 +56,7 @@ final class PgsqlConnectTest extends DriverCase
     /**
      * A client closed while a connection is still being opened wakes the
      * Fiber inside that attempt, closes the half-open handle, and leaves
-     * nothing behind for the attempt to publish — the caller is told the
+     * nothing behind for the attempt to publish; the caller is told the
      * client is closed instead of being handed a connection nothing owns.
      */
     public function test_closing_the_client_during_a_connection_attempt_publishes_nothing(): void
@@ -78,7 +78,7 @@ final class PgsqlConnectTest extends DriverCase
         // wait rather than after the handshake finished. What close()
         // leaves behind is read on the spot: an attempt still listed
         // there is one whose handle nothing closed and whose Fiber
-        // nothing woke — and a loop torn down with the request would
+        // nothing woke, and a loop torn down with the request would
         // strand both.
         EventLoop::defer(static function () use ($db, &$attemptsLeftOpen): void {
             $db->close();

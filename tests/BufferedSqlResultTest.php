@@ -35,7 +35,7 @@ final class BufferedSqlResultTest extends TestCase
     }
 
     /**
-     * MySQL's UNSIGNED BIGINT allows generated ids past PHP_INT_MAX —
+     * MySQL's UNSIGNED BIGINT allows generated ids past PHP_INT_MAX;
      * the contract carries such a value as its own canonical decimal
      * string rather than forcing a lossy int cast, and this class must
      * store and return it unchanged.

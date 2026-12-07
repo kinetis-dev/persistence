@@ -14,7 +14,7 @@ use PDOException;
 use PDOStatement;
 
 /**
- * Shared body for the PDO transactions — PDO is a single connection, so
+ * Shared body for the PDO transactions; PDO is a single connection, so
  * a transaction routes through the same handle with PDO's own native
  * transaction state. Dialect finals only tag the marker interface.
  *
@@ -29,8 +29,8 @@ use PDOStatement;
  * session: the handle, the client's statement memo, and the closures
  * bound to the client. A PDOStatement keeps its connection open as
  * surely as the handle does, so a completed transaction someone kept a
- * variable pointing at would otherwise hold the session — and its locks
- * — for as long as that variable lives.
+ * variable pointing at would otherwise hold the session (and its locks)
+ * for as long as that variable lives.
  *
  * @internal
  */
@@ -121,7 +121,7 @@ abstract class PdoTransaction extends AbstractTransaction
 
     /**
      * Whatever the client does with the connection next, this object
-     * stops holding it here — on every terminal transition, discard or
+     * stops holding it here, on every terminal transition, discard or
      * not. The client's memo is only dereferenced: on an ordinary commit
      * or rollback the connection lives on, and the statements prepared
      * on it stay worth reusing.

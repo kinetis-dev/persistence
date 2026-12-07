@@ -26,27 +26,27 @@ use Throwable;
  * are owner operations and throw {@see TransactionException} from any
  * other Fiber: the connection carries one statement at a time, so a
  * second Fiber dispatching on it corrupts both. close() is the
- * lifecycle escape hatch and is callable from anywhere — it is what
+ * lifecycle escape hatch and is callable from anywhere: it is what
  * `TransactionGuard::rollbackDangling()` runs when the host's unit of
  * work ends, where the owner Fiber may be parked or gone.
  *
  * Two flags, because they change at different moments:
  *
- * - **active** — whether another statement is accepted. It goes false
+ * - **active**: whether another statement is accepted. It goes false
  *   the moment a COMMIT or ROLLBACK is sent.
- * - **settled** — whether the connection has been handed back or
+ * - **settled**: whether the connection has been handed back or
  *   discarded and the span closed. It goes true only once the finish
  *   has been answered, so between the two the transaction still owns a
  *   connection with a statement on it. That window is exactly where a
  *   request ending under a suspended owner has to reach, which is why
- *   {@see isActive()} — the disposal hook's own question — reports the
+ *   {@see isActive()} (the disposal hook's own question) reports the
  *   transaction live until it is settled.
  *
  * Settling happens exactly once. Every way out reaches it: commit,
  * rollback, close, losing the connection mid-statement, a failure that
  * takes the connection with it, the server ending the transaction
- * underneath the object — which each driver notices from its own local
- * state after every statement and before the next one — and the last
+ * underneath the object (which each driver notices from its own local
+ * state after every statement and before the next one), and the last
  * reference to a transaction nothing ever ended going away
  * ({@see __destruct()}). A foreign close() landing on a finish already
  * in flight settles it there, and the owner resuming with the connection
@@ -58,7 +58,7 @@ use Throwable;
  *
  * The outcome recorded on the span is the truth and nothing softer:
  * `commit` only for a COMMIT the server acknowledged, `rollback` only
- * for a ROLLBACK it acknowledged, and `unknown` for everything else —
+ * for a ROLLBACK it acknowledged, and `unknown` for everything else:
  * a connection lost, a discard, a finish nothing answered, a transaction
  * the server ended on its own.
  *
@@ -66,7 +66,7 @@ use Throwable;
  * and nothing else: a transaction's statements reach their pinned
  * connection directly, bypassing the instrumentation wrappers its client
  * runs its own pooled statements through. COMMIT and ROLLBACK are not
- * among them — a transaction's own finish is the started/ended pair
+ * among them; a transaction's own finish is the started/ended pair
  * above, not a query.
  *
  * The parameter pre-flight is shared here too, for the same reason the
@@ -144,7 +144,7 @@ abstract class AbstractTransaction implements SqlTransaction, ReportsDatabaseIde
         $this->assertActive();
 
         // Ahead of every subclass's dispatch, so a refused argument
-        // list sends no statement down the pinned connection — and,
+        // list sends no statement down the pinned connection and,
         // being a caller's own mistake rather than a server's answer,
         // leaves the transaction usable.
         $this->preflight ??= new SqlParamPreflight(
@@ -213,7 +213,7 @@ abstract class AbstractTransaction implements SqlTransaction, ReportsDatabaseIde
 
     /**
      * Rolls back an active transaction, and does nothing to one that has
-     * already ended — so `catch (Throwable) { $tx->rollback(); throw $e; }`
+     * already ended, so `catch (Throwable) { $tx->rollback(); throw $e; }`
      * is correct without an isActive() pre-check.
      */
     #[\Override]
@@ -233,8 +233,8 @@ abstract class AbstractTransaction implements SqlTransaction, ReportsDatabaseIde
     }
 
     /**
-     * Whether this transaction still holds anything — a connection, an
-     * unclosed span — and so whether the disposal hook has work to do.
+     * Whether this transaction still holds anything (a connection, an
+     * unclosed span), and so whether the disposal hook has work to do.
      * A finish still on the wire counts: its owner is suspended, and
      * nothing else will hand that connection back.
      *
@@ -253,14 +253,14 @@ abstract class AbstractTransaction implements SqlTransaction, ReportsDatabaseIde
     }
 
     /**
-     * Lifecycle cleanup, callable from any Fiber — the disposal hook
+     * Lifecycle cleanup, callable from any Fiber, the disposal hook
      * `TransactionGuard::rollbackDangling()` runs.
      *
      * On the owning Fiber this is an ordinary rollback. From any other
      * Fiber it sends nothing: the owner may be mid-statement on the
      * connection, and a concurrent ROLLBACK would corrupt both. The
      * transaction ends and its connection is discarded instead, so the
-     * server rolls the work back with the session — and the driver
+     * server rolls the work back with the session, and the driver
      * settles a statement of the owner's still in flight as that
      * connection goes, with no acknowledgement left to report.
      */
@@ -302,20 +302,20 @@ abstract class AbstractTransaction implements SqlTransaction, ReportsDatabaseIde
     }
 
     /**
-     * The last reference to a transaction that never ended going away —
+     * The last reference to a transaction that never ended going away:
      * one begun straight off a {@see \Kinetis\Persistence\Contract\SqlLink}
      * rather than through `TransactionGuard`, and dropped on an
      * exception path with no commit(), rollback() or close() ever
      * reaching it. Nothing else is going to end it: the drivers hold a
      * transaction's owner Fiber, never the transaction.
      *
-     * It ends here, and its connection is discarded — taken out of
+     * It ends here, and its connection is discarded: taken out of
      * service, replaced by the pool, with the server rolling the work
      * back as the session goes. Nothing is sent: a destructor cannot
      * suspend, so it cannot wait for a server's answer, and a ROLLBACK
      * dispatched with nobody to read the reply would leave a statement
      * on a connection about to serve someone else. The outcome is
-     * `unknown` for the same reason the discard is — no COMMIT or
+     * `unknown` for the same reason the discard is: no COMMIT or
      * ROLLBACK was acknowledged, and a transaction discarded with its
      * session is not a rollback the server reported.
      *
@@ -327,8 +327,8 @@ abstract class AbstractTransaction implements SqlTransaction, ReportsDatabaseIde
      * same way.
      *
      * A failure is contained rather than propagated. The last reference
-     * can go away anywhere — inside unrelated code, or during shutdown
-     * where a driver's handles are already gone — and there is no caller
+     * can go away anywhere (inside unrelated code, or during shutdown
+     * where a driver's handles are already gone), and there is no caller
      * to act on a release that failed. The span is closed either way,
      * and the connection is out of the driver's hands whatever happened
      * to it.
@@ -359,7 +359,7 @@ abstract class AbstractTransaction implements SqlTransaction, ReportsDatabaseIde
     /**
      * Sends COMMIT or ROLLBACK on the pinned connection. Called at most
      * once, from {@see end()}, after the transaction is already marked
-     * inactive — so a failing finish still leaves it closed — and never
+     * inactive (so a failing finish still leaves it closed), and never
      * for a transaction the connection no longer holds.
      */
     abstract protected function finish(bool $commit): void;
@@ -375,7 +375,7 @@ abstract class AbstractTransaction implements SqlTransaction, ReportsDatabaseIde
 
     /**
      * Whether the driver still reports this transaction open on its
-     * connection, from local state only — never a round trip. The
+     * connection, from local state only, never a round trip. The
      * default is "the object's own state is the only state there is";
      * every concrete transaction overrides it with what its driver can
      * actually see, which differs by driver and is documented on each.
@@ -390,7 +390,7 @@ abstract class AbstractTransaction implements SqlTransaction, ReportsDatabaseIde
      * transaction any further. The default is no: a statement the server
      * refused is ordinarily just a failed statement, and the transaction
      * goes on. MySQL's lock-wait timeout and deadlock are the exception
-     * — see {@see MysqlLockFailure}.
+     * (see {@see MysqlLockFailure}).
      */
     protected function isTerminalFailure(QueryException $failure): bool
     {
@@ -406,8 +406,8 @@ abstract class AbstractTransaction implements SqlTransaction, ReportsDatabaseIde
      * failed statement aborts everything the transaction has done,
      * losing the connection ends the transaction wherever the server is,
      * a failure the driver calls terminal takes the connection with it,
-     * and any answer can leave the server holding no transaction at all
-     * — which is settled here, whether the statement succeeded or
+     * and any answer can leave the server holding no transaction at all,
+     * which is settled here, whether the statement succeeded or
      * failed, so nothing that follows runs in autocommit believing it is
      * still inside one.
      */
@@ -442,20 +442,20 @@ abstract class AbstractTransaction implements SqlTransaction, ReportsDatabaseIde
     }
 
     /**
-     * The concrete driver call and the three query moments around it —
+     * The concrete driver call and the three query moments around it:
      * the whole of what a transaction reports about a statement, and all
      * of it before {@see dispatch()} moves any state.
      *
      * A transaction runs its statements straight down a connection it
-     * has pinned, so the client's own instrumentation wrappers — which
-     * report around acquiring a pooled connection — never see them.
+     * has pinned, so the client's own instrumentation wrappers (which
+     * report around acquiring a pooled connection) never see them.
      * Pinned is also why the two started moments are one: nothing waits
      * between handing the statement to the driver and it going to the
      * server.
      *
      * The reap carries this call's own success or failure and runs
      * exactly once, ahead of every transition a failed or
-     * transaction-ending statement triggers — settling, discarding the
+     * transaction-ending statement triggers: settling, discarding the
      * connection, closing the span. A statement the server answered is
      * therefore reported as answered whatever handing its connection
      * back goes on to do.
@@ -499,8 +499,8 @@ abstract class AbstractTransaction implements SqlTransaction, ReportsDatabaseIde
     /**
      * The one terminal transition. $commit is true for COMMIT, false for
      * ROLLBACK, and null to end the transaction without sending anything
-     * — the connection is gone, or it is being handed back to the server
-     * to roll back with the session.
+     * (the connection is gone, or it is being handed back to the server
+     * to roll back with the session).
      *
      * Idempotent through $active, which is cleared here and nowhere
      * else. The finish it sends can suspend, and a close() reaching the
@@ -545,7 +545,7 @@ abstract class AbstractTransaction implements SqlTransaction, ReportsDatabaseIde
             });
         } catch (Throwable $e) {
             // A release that fails on top of a failed finish is
-            // secondary — the finish failure is what the caller has to
+            // secondary; the finish failure is what the caller has to
             // act on. With no finish failure it is the whole story.
             $failure ??= $e;
         }

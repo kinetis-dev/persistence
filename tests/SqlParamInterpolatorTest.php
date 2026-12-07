@@ -66,7 +66,7 @@ final class SqlParamInterpolatorTest extends TestCase
 
     public function test_backslash_escapes_inside_quotes_are_honored(): void
     {
-        // The escaped quote must not close the string — the "?" after it
+        // The escaped quote must not close the string; the "?" after it
         // is still inside the literal.
         self::assertSame(
             "SELECT 'it\\'s?fine' WHERE c = 1",
@@ -97,7 +97,7 @@ final class SqlParamInterpolatorTest extends TestCase
 
     /**
      * The interpolating drivers substitute values as they scan, so
-     * "refused" has to mean refused before the first substitution —
+     * "refused" has to mean refused before the first substitution;
      * otherwise a short list reads differently here than on the PDO
      * drivers, which never substitute at all.
      */

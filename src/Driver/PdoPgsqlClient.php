@@ -19,11 +19,11 @@ use PDOStatement;
 
 /**
  * A blocking Postgres client over PDO, presenting the same PostgresLink
- * contract as the async driver — the boot-and-die fallback, same
+ * contract as the async driver, the boot-and-die fallback, same
  * rationale as {@see PdoMysqlClient}.
  *
- * PDO's pgsql DSN is handed to libpq as a connection string — every ";"
- * translated to a space first — so the canonical options translate
+ * PDO's pgsql DSN is handed to libpq as a connection string (every ";"
+ * translated to a space first), so the canonical options translate
  * directly to libpq keys, quoted the way libpq expects
  * ({@see LibpqValue}).
  *
@@ -128,7 +128,7 @@ final class PdoPgsqlClient implements PostgresLink, PrefersPreparedStatements, R
     /**
      * Called only from {@see PdoExecutionTrait} (via its own
      * `abstract private function openConnection(): PDO;`), never
-     * directly from this class's own body — static analysis that doesn't
+     * directly from this class's own body; static analysis that doesn't
      * resolve trait method calls across the trait boundary will see this
      * as unused; it isn't.
      */

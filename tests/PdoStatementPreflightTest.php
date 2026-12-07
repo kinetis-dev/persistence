@@ -57,7 +57,7 @@ final class PdoStatementPreflightTest extends TestCase
         $this->expectException(QueryException::class);
         $this->expectExceptionMessage('Query has 2 "?" placeholders but 1 parameter was given');
 
-        // Without the pre-flight this executes as [3, 2] — position 2
+        // Without the pre-flight this executes as [3, 2], position 2
         // still carrying the value the first call bound to it.
         $db->execute('SELECT ?, ?', [3]);
     }

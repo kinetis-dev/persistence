@@ -19,7 +19,7 @@ use PDOStatement;
 use WeakReference;
 
 /**
- * The execution body both PDO clients share — everything except how the
+ * The execution body both PDO clients share: everything except how the
  * connection is opened (DSN/attributes) and how a result is built
  * (dialects differ on lastInsertId), which stay with the client.
  *
@@ -32,7 +32,7 @@ use WeakReference;
  * that transaction first, since it holds the same connection.
  *
  * Ownership is held weakly, so a transaction nobody ended can still be
- * destroyed and give the connection up — the one way out a client
+ * destroyed and give the connection up, the one way out a client
  * holding a single connection has, since the alternative is holding
  * that session and its locks until the client itself goes.
  *
@@ -41,9 +41,9 @@ use WeakReference;
  * work; {@see close()} ends the client itself, once and for good. Which
  * of the two losing a session amounts to is fixed at construction: an
  * ordinary client opens a fresh session on its next root-link call,
- * which is what keeps it usable in a process outliving one session — a
+ * which is what keeps it usable in a process outliving one session (a
  * queue worker under `DB_DRIVER=auto`, where PDO is the driver a
- * long-running CLI gets — while a single-session client
+ * long-running CLI gets), while a single-session client
  * ({@see $singleSession}) is closed by it.
  *
  * @internal
@@ -55,7 +55,7 @@ trait PdoExecutionTrait
     private const string CLOSED_MESSAGE = 'The client has been closed';
 
     private const string SESSION_LOST_MESSAGE = 'This client runs on one database session and that session was '
-        . 'discarded: whatever it held — an advisory lock, a temporary table — went with it, so no replacement '
+        . 'discarded: whatever it held (an advisory lock, a temporary table) went with it, so no replacement '
         . 'connection can carry the work on.';
 
     private ?PDO $pdo = null;
@@ -70,8 +70,8 @@ trait PdoExecutionTrait
     /**
      * Whether the session this client opens is the only one it may run
      * on. The ordinary client (false) replaces a discarded session; a
-     * single-session one is for work that lives in the session itself —
-     * kinetis/migrations holds its advisory lock there — where a
+     * single-session one is for work that lives in the session itself
+     * (kinetis/migrations holds its advisory lock there), where a
      * replacement is a different session holding none of it. Fixed at
      * construction, by
      * {@see \Kinetis\Persistence\SqlConnectionFactory::singleSession()}.
@@ -99,7 +99,7 @@ trait PdoExecutionTrait
 
     /**
      * The transaction currently holding this client's connection, if
-     * any — weakly, so the client is never what keeps it alive. A
+     * any, weakly, so the client is never what keeps it alive. A
      * transaction application code began directly and then dropped ends
      * itself when its last reference goes
      * ({@see AbstractTransaction::__destruct()}); a strong reference
@@ -116,11 +116,11 @@ trait PdoExecutionTrait
 
     /**
      * Opens the connection now instead of on first use. A PDO client is
-     * a single connection, so $connections beyond 1 changes nothing —
+     * a single connection, so $connections beyond 1 changes nothing;
      * the parameter exists so every driver shares one warmUp()
      * signature and callers never branch on driver type.
      *
-     * Throws on an unreachable server — a warmed connection is an
+     * Throws on an unreachable server; a warmed connection is an
      * explicit request, so failing to open it is an error, not a
      * silent fall-back to lazy connecting.
      */
@@ -148,7 +148,7 @@ trait PdoExecutionTrait
     {
         $this->assertNoTransaction();
 
-        // Ahead of the span, connection() and the statement memo —
+        // Ahead of the span, connection() and the statement memo;
         // {@see SqlParamPreflight} for why that ordering is the contract.
         $this->preflight ??= new SqlParamPreflight($this->dialect());
         $query = $this->preflight->run($sql, $params);
@@ -161,7 +161,7 @@ trait PdoExecutionTrait
     }
 
     /**
-     * Takes the client itself out of service — idempotent, and the one
+     * Takes the client itself out of service, idempotent, and the one
      * ending it does not come back from.
      */
     public function close(): void
@@ -234,10 +234,10 @@ trait PdoExecutionTrait
      * prepared statements alive, and with them the session the server
      * is waiting to discard.
      *
-     * This is how a session that can carry no more work — abandoned by a
+     * This is how a session that can carry no more work (abandoned by a
      * transaction, ended by a terminal lock failure, left in a result
      * state that could not be cleared, or on an ordinary client failed by
-     * a root-link PDO call — is given up. An ordinary client
+     * a root-link PDO call) is given up. An ordinary client
      * stays open and opens a fresh session on its next call; a
      * single-session one is out of service from here.
      */
@@ -256,8 +256,8 @@ trait PdoExecutionTrait
      * Gives up the session a root-link PDOException came from, on an
      * ordinary client only. PDO reports a session the server terminated
      * and an ordinary statement error the same way, and no vendor code
-     * list tells them apart portably, so an ordinary client — which
-     * promises no session identity — trusts neither for later work and
+     * list tells them apart portably, so an ordinary client (which
+     * promises no session identity) trusts neither for later work and
      * opens a fresh session on its next call. The failed statement is
      * never sent again. A single-session client keeps its session and
      * stays open: an ordinary error must not end the lock it holds.
@@ -287,8 +287,8 @@ trait PdoExecutionTrait
     /**
      * Starts PDO's native transaction on the lazily-opened connection and
      * hands ownership of the client to it. $make receives the connection,
-     * the client's own statement memo — the same connection, so a second
-     * cache would only re-prepare what this one already holds — and the
+     * the client's own statement memo (the same connection, so a second
+     * cache would only re-prepare what this one already holds) and the
      * callback that ends ownership.
      *
      * @param Closure(PDO, PdoStatementCache, Closure(bool): void): PdoTransaction $make
@@ -327,7 +327,7 @@ trait PdoExecutionTrait
     private function assertNoTransaction(): void
     {
         // A transaction the server ended settles itself the first time
-        // it is asked, and its release() clears the reference below — so
+        // it is asked, and its release() clears the reference below, so
         // this probes a live object, never one whose connection has
         // already been handed back.
         if ($this->heldTransaction()?->isActive() !== true) {
@@ -346,7 +346,7 @@ trait PdoExecutionTrait
      * alive to hold it. A transaction that has been destroyed released
      * the connection on its way out and cleared the reference with it,
      * so this reads null through the property rather than through a
-     * cleared weak reference — and either way, a client whose
+     * cleared weak reference; either way, a client whose
      * connection is gone has no transaction on it.
      */
     private function heldTransaction(): ?SqlTransaction
@@ -386,12 +386,12 @@ trait PdoExecutionTrait
     }
 
     /**
-     * Opens one connection — the DSN and attributes are the client's
+     * Opens one connection; the DSN and attributes are the client's
      * own. Reached only through {@see connection()}, which is what holds
      * the session policy.
      */
     abstract private function openConnection(): PDO;
 
-    /** Builds the buffered result — dialects differ on lastInsertId. */
+    /** Builds the buffered result; dialects differ on lastInsertId. */
     abstract public function buildResult(PDOStatement $statement): BufferedSqlResult;
 }

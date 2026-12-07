@@ -57,7 +57,7 @@ final class PgsqlAsyncTransaction extends AbstractTransaction implements Postgre
      * libpq tracks the transaction status the server sent with the last
      * message, so pg_transaction_status() is a local read that still
      * answers for the server. IDLE means the server is holding no
-     * transaction — it ended this one itself — while a failed statement
+     * transaction (it ended this one itself), while a failed statement
      * leaves the block open in an error state, which is INERROR and
      * still this transaction's own.
      */
@@ -75,7 +75,7 @@ final class PgsqlAsyncTransaction extends AbstractTransaction implements Postgre
 
         if ($status === \PGSQL_TRANSACTION_UNKNOWN) {
             // The connection itself is no longer usable, so the
-            // transaction is over wherever the server is — and the
+            // transaction is over wherever the server is, and the
             // connection must not go back to the pool.
             $this->connection->broken = true;
 

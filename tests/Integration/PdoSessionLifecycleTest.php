@@ -16,8 +16,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * real server: an ordinary client replaces a session it can carry no
  * more work on, and a single-session client closes instead.
  *
- * The server's own session id is the evidence — MySQL's
- * CONNECTION_ID(), Postgres's pg_backend_pid() — so "a fresh
+ * The server's own session id is the evidence (MySQL's
+ * CONNECTION_ID(), Postgres's pg_backend_pid()), so "a fresh
  * connection" is the server's answer rather than the client's claim.
  *
  * A transaction closed from a foreign Fiber is the discard these tests
@@ -40,8 +40,8 @@ final class PdoSessionLifecycleTest extends DriverCase
     }
 
     /**
-     * The replacement is a session of the server's own — a different
-     * backend, kept from then on — and the work the discarded session
+     * The replacement is a session of the server's own (a different
+     * backend, kept from then on), and the work the discarded session
      * was carrying went back with it.
      */
     #[DataProvider('pdoDrivers')]

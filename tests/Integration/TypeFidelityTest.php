@@ -13,8 +13,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * content. Every dialect-level difference that legitimately exists
  * (booleans are ints on MySQL and bools on Postgres) is pinned here as
  * *driver-consistent within its dialect*, so a divergence between the
- * async driver and the PDO fallback — the pair DB_DRIVER=auto swaps
- * between runtimes — can never reappear silently.
+ * async driver and the PDO fallback (the pair DB_DRIVER=auto swaps
+ * between runtimes) can never reappear silently.
  */
 final class TypeFidelityTest extends DriverCase
 {
@@ -42,7 +42,7 @@ final class TypeFidelityTest extends DriverCase
         $db = self::makeClient($driver);
 
         $row = $db->query('SELECT CAST(18446744073709551615 AS UNSIGNED) AS v')->fetchRow();
-        // Unrepresentable as a PHP int — both MySQL drivers agree on the
+        // Unrepresentable as a PHP int; both MySQL drivers agree on the
         // exact string rather than a lossy float.
         self::assertSame('18446744073709551615', $row['v'] ?? null);
 
@@ -87,7 +87,7 @@ final class TypeFidelityTest extends DriverCase
         self::assertNotNull($row);
 
         if (self::isMysql($driver)) {
-            // MySQL has no real boolean type — TRUE/FALSE are ints, on
+            // MySQL has no real boolean type; TRUE/FALSE are ints, on
             // both the async driver and the PDO fallback.
             self::assertSame(1, $row['t']);
             self::assertSame(0, $row['f']);
@@ -150,7 +150,7 @@ final class TypeFidelityTest extends DriverCase
 
     /**
      * A bound double reaches the server as the exact binary double the
-     * caller passed — on all four drivers, which encode in three
+     * caller passed, on all four drivers, which encode in three
      * different ways: escaped into the statement text on native mysqli,
      * as parameter text on native pgsql, and as a bound PDO::PARAM_STR
      * on both PDO drivers.

@@ -22,8 +22,8 @@ use ReflectionProperty;
  * {@see SqlParamInterpolatorTest} pins the decisions; these cases pin
  * that every driver reaches them before it does anything else at all.
  *
- * The clients here are cold — constructed, never connected, pointed at a
- * port nothing answers on — which is the state that separates a
+ * The clients here are cold (constructed, never connected, pointed at a
+ * port nothing answers on), which is the state that separates a
  * pre-dispatch check from one performed on the way through execution. A
  * driver validating any later would open an instrumentation span for a
  * query it was never going to send, wait for a pooled connection, and
@@ -68,8 +68,8 @@ final class PreDispatchPreflightTest extends TestCase
     /**
      * Every transaction reaches its own dispatch through one gate on
      * AbstractTransaction, which is what puts the two native
-     * transactions — whose pinned connections cannot exist without a
-     * reachable server — under the same rule as the PDO pair. See
+     * transactions (whose pinned connections cannot exist without a
+     * reachable server) under the same rule as the PDO pair. See
      * {@see FakeDriverTransaction}, and
      * tests/Integration/BindableValueContractTest for the real four
      * against real servers.
@@ -110,7 +110,7 @@ final class PreDispatchPreflightTest extends TestCase
     private static function coldClient(string $driver, SqlInstrumentation $instrumentation): SqlLink
     {
         // Port 1 answers nothing, so a connection attempt would be a
-        // visible failure rather than a silent success — though the
+        // visible failure rather than a silent success, though the
         // point of every case here is that none is ever made.
         return match ($driver) {
             'pdo-mysql' => new PdoMysqlClient('127.0.0.1', 'user', 'password', 'db', 1, instrumentation: $instrumentation),

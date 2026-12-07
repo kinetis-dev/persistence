@@ -14,7 +14,7 @@ namespace Kinetis\Persistence\Driver;
  * what lets the pre-flight run first. A driver reaches its
  * instrumentation span, its pool, its connection and its prepare with this object
  * already in hand, so the only work left at dispatch is encoding values
- * a check has already accepted — never deciding whether to accept them.
+ * a check has already accepted, never deciding whether to accept them.
  *
  * @internal
  */

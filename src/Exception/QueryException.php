@@ -7,7 +7,7 @@ namespace Kinetis\Persistence\Exception;
 use Throwable;
 
 /**
- * A query was rejected or failed — carries the SQL text for diagnostics,
+ * A query was rejected or failed. It carries the SQL text for diagnostics,
  * and, where the driver reported them, the server's own error number as
  * the exception code and the SQLSTATE. The number is what tells otherwise
  * identical failures apart: a MySQL deadlock (1213) from a lock-wait

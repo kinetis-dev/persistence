@@ -9,7 +9,7 @@ use Throwable;
 
 /**
  * An instrumentation that records every moment in the order it was
- * reported, along with what each one carried — the counterpart to
+ * reported, along with what each one carried, the counterpart to
  * {@see ThrowingSqlInstrumentation}, which proves a failing
  * implementation changes nothing.
  *

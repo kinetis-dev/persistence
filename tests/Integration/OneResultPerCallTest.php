@@ -8,7 +8,7 @@ use Kinetis\Persistence\Contract\SqlInstrumentation;
 use Kinetis\Persistence\Exception\QueryException;
 
 /**
- * One statement, one result — the SqlLink contract — against the real
+ * One statement, one result (the SqlLink contract) against the real
  * servers, where the failure it prevents lives.
  *
  * A result set left unread poisons the connection it was left on: mysqli
@@ -69,7 +69,7 @@ final class OneResultPerCallTest extends DriverCase
 
     /**
      * A later result set can carry the server's own error rather than
-     * rows — what a procedure raising SIGNAL after a SELECT produces.
+     * rows: what a procedure raising SIGNAL after a SELECT produces.
      * That reaches the caller as this package's own exception, and the
      * span records the failure it is: the result is not built, and not
      * reported, until every result set has been read.
@@ -118,8 +118,8 @@ final class OneResultPerCallTest extends DriverCase
     /**
      * ext-pgsql's simple protocol runs a semicolon-separated string as
      * several statements and reports one result each. The drain reads
-     * every one of them — never blocking on a result libpq has not
-     * parsed yet — so the connection comes back healthy and the call is
+     * every one of them (never blocking on a result libpq has not
+     * parsed yet), so the connection comes back healthy and the call is
      * still refused.
      */
     public function test_pgsql_refuses_a_multi_statement_string_and_keeps_the_connection_healthy(): void

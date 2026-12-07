@@ -17,7 +17,7 @@ use Throwable;
  * wrapped instrumentation every moment is a no-op.
  *
  * A contained failure is reported once through error_log(), naming the
- * moment, the instrumentation class and the exception class — never the
+ * moment, the instrumentation class and the exception class, never the
  * exception's message or the moment's arguments, either of which can
  * carry SQL text.
  *

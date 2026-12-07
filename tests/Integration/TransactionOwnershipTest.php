@@ -53,7 +53,7 @@ final class TransactionOwnershipTest extends DriverCase
 
     /**
      * A pooled client serves the root link on a different connection, in
-     * autocommit — so a Fiber holding a transaction is refused there, and
+     * autocommit, so a Fiber holding a transaction is refused there, and
      * the write it thought it was making cannot survive its own rollback.
      */
     #[DataProvider('nativeDrivers')]
@@ -210,9 +210,9 @@ final class TransactionOwnershipTest extends DriverCase
         self::assertNull($caught);
         self::assertFalse($transaction->isActive());
 
-        // The client is off the discarded session either way — a pool
-        // opens a replacement, a PDO client opens one on its next call
-        // — so the read below runs on a session that never saw the
+        // The client is off the discarded session either way (a pool
+        // opens a replacement, a PDO client opens one on its next call),
+        // so the read below runs on a session that never saw the
         // abandoned transaction.
         self::assertSame(0, self::rowCount($db, 'tx_close'));
         $db->query('DROP TABLE tx_close');
@@ -224,8 +224,8 @@ final class TransactionOwnershipTest extends DriverCase
      * the physical session: otherwise the server keeps the abandoned
      * transaction, and the locks it took, until something times out. The
      * completed transaction object stays reachable here, which is the
-     * case that would keep the session open — a PDOStatement holds its
-     * connection as surely as the handle does — and a fresh client then
+     * case that would keep the session open (a PDOStatement holds its
+     * connection as surely as the handle does), and a fresh client then
      * takes the same lock, under a short server-side wait so a session
      * that survived fails this rather than hanging on it.
      */
@@ -253,9 +253,9 @@ final class TransactionOwnershipTest extends DriverCase
 
     /**
      * Transaction control sent as raw SQL ends the transaction on the
-     * server. Both Postgres drivers see that — libpq tracks the status
+     * server. Both Postgres drivers see that (libpq tracks the status
      * the server sent with its last message, and PDO reads the same
-     * thing — so the write after it is refused rather than committed on
+     * thing), so the write after it is refused rather than committed on
      * its own in autocommit.
      */
     #[DataProvider('postgresDrivers')]
@@ -287,7 +287,7 @@ final class TransactionOwnershipTest extends DriverCase
      * Disposal does not wait for the owner to come back from the wire:
      * close() lands while its statement is still running, and the
      * connection is taken out of service under it. The owner is settled
-     * with the acknowledgement it has — none — rather than left
+     * with the acknowledgement it has (none) rather than left
      * suspended on a connection nothing will answer for.
      */
     #[DataProvider('nativeDrivers')]
@@ -314,7 +314,7 @@ final class TransactionOwnershipTest extends DriverCase
         });
 
         // Closing from an event-loop callback is the disposal hook's own
-        // position — another Fiber, while the owner is parked. It waits
+        // position: another Fiber, while the owner is parked. It waits
         // for the statement to be on the wire rather than for a length
         // of time, and gives up after five seconds so a Fiber that never
         // got there fails this rather than holding the loop open.
@@ -429,7 +429,7 @@ final class TransactionOwnershipTest extends DriverCase
      * whether the server rolled back the statement or the whole
      * transaction, and nothing in the error says which. Both drivers
      * therefore end the transaction and hand its session back for the
-     * server to discard the work with — the pool opening a replacement,
+     * server to discard the work with: the pool opening a replacement,
      * the PDO client opening one on its next call.
      */
     #[DataProvider('mysqlDrivers')]
@@ -482,7 +482,7 @@ final class TransactionOwnershipTest extends DriverCase
 
     /**
      * A request can end with the owner suspended on a COMMIT the server
-     * has not answered yet — here a deferred constraint trigger holds
+     * has not answered yet; here a deferred constraint trigger holds
      * the commit open, which is an ordinary thing for a schema to do.
      * Until the connection is handed back, the transaction is still the
      * disposal hook's to close, and closing it takes the connection out
@@ -594,7 +594,7 @@ final class TransactionOwnershipTest extends DriverCase
 
     /**
      * A table whose every insert is checked by a deferred constraint
-     * trigger that sleeps — so the COMMIT, not the INSERT, is what takes
+     * trigger that sleeps, so the COMMIT, not the INSERT, is what takes
      * a second on the server.
      */
     private static function createSlowCommitTable(SqlLink $db): void

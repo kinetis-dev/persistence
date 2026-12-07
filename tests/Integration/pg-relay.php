@@ -9,7 +9,7 @@ declare(strict_types=1);
  * It runs as its own process on purpose. The point of the tests is what
  * a large outbound parameter does to the event loop, so the peer that
  * applies the backpressure must keep moving whether or not the loop
- * under test is running — otherwise a driver that flushed synchronously
+ * under test is running; otherwise a driver that flushed synchronously
  * would deadlock the test instead of failing it.
  *
  * Usage: php pg-relay.php <host> <port> <chunkBytes> <delayMicroseconds> [<injectBytes>]
@@ -27,7 +27,7 @@ declare(strict_types=1);
  * outbound traffic too.
  *
  * <injectBytes>, when given, is how many bytes of NoticeResponse the
- * relay sends toward the client mid-upload — the reverse-direction
+ * relay sends toward the client mid-upload, the reverse-direction
  * traffic a real server produces from NOTICE and NOTIFY while a
  * statement is still coming in. It is emitted only once the client is
  * well into an upload the server has not answered yet, which is a

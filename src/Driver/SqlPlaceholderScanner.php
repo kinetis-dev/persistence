@@ -12,8 +12,8 @@ use Kinetis\Persistence\Exception\QueryException;
  * copying everything else through verbatim.
  *
  * The scan is dialect-aware because MySQL and Postgres disagree on enough
- * lexical detail — backslash escaping, comment syntax, nested comments,
- * dollar-quoted strings — that which "?" is a placeholder is a dialect
+ * lexical detail (backslash escaping, comment syntax, nested comments,
+ * dollar-quoted strings) that which "?" is a placeholder is a dialect
  * question. Placeholders are recognized only *outside* quoted regions,
  * comments and dollar-quoted strings; a "?" inside any of them is data.
  * "??" is {@see SqlParamInterpolator}'s published escape for a literal,
@@ -39,7 +39,7 @@ final class SqlPlaceholderScanner
      * between. Both driver families read the identical set of slots
      * because both read this one scan.
      *
-     * Throws when $sql has no defensible set of slots at all — an
+     * Throws when $sql has no defensible set of slots at all: an
      * unterminated block comment or dollar-quoted string.
      *
      * @return list<string> The literal text between the placeholders,
@@ -84,7 +84,7 @@ final class SqlPlaceholderScanner
                 $quote = $char;
                 // Postgres's E'...' escape-string syntax is the one case
                 // where a backslash inside a Postgres single-quoted
-                // region *is* an escape character — everywhere else
+                // region *is* an escape character; everywhere else
                 // there, per architecture decision, it's ordinary data.
                 $quoteIsEscapeString = $dialect === SqlDialect::Postgres
                     && $char === "'"
@@ -97,7 +97,7 @@ final class SqlPlaceholderScanner
 
             if ($char === '?') {
                 // "??" is the published escape for a literal, non-slot
-                // "?" — one character of ordinary text, not a split.
+                // "?": one character of ordinary text, not a split.
                 if ($i + 1 < $length && $sql[$i + 1] === '?') {
                     $current .= '?';
                     $i += 2;
@@ -123,14 +123,14 @@ final class SqlPlaceholderScanner
      * The current char while inside a quoted region, honoring a
      * backslash escape where the dialect actually gives backslash that
      * meaning: always for MySQL (except inside backticks, which have no
-     * escape character beyond doubling — the closing quote just flips
+     * escape character beyond doubling; the closing quote just flips
      * state back on its own, which handles doubling correctly enough
      * for placeholder-scanning purposes), and only inside a Postgres
      * E'...' escape string.
      *
      * @return array{0: string, 1: ?string} The literal text consumed (one
      *     char, or two for a backslash escape) and the resulting quote
-     *     state — null once the closing quote itself was consumed.
+     *     state, null once the closing quote itself was consumed.
      */
     private static function consumeQuotedChar(
         string $sql,
@@ -152,12 +152,12 @@ final class SqlPlaceholderScanner
 
     /**
      * Tries to consume a comment or Postgres dollar-quoted span starting
-     * at $sql[$i], outside any regular quote — the four constructs
+     * at $sql[$i], outside any regular quote: the four constructs
      * {@see split()} has to recognize before falling through to
      * quote-open/placeholder/plain-character handling of its own.
      * Returns the literal text to copy through and the byte offset just
      * past it, or null when $sql[$i] doesn't actually open any of them.
-     * Each construct gets its own try*() method below, tried in turn —
+     * Each construct gets its own try*() method below, tried in turn;
      * they're independent (never share state beyond the same $sql/$i),
      * unlike the mid-string scanners in this class, so splitting them
      * out names each one instead of leaving four early-return branches
@@ -199,7 +199,7 @@ final class SqlPlaceholderScanner
     /**
      * MySQL only recognizes "--" as a comment opener when the second dash
      * is followed by whitespace, a control character, or nothing at all
-     * (the "--" sits at the very end of the string) — confirmed against a
+     * (the "--" sits at the very end of the string), confirmed against a
      * real MySQL 8.4 server, which parses "5--?" as "5 - - ?", not a
      * comment. $sql[$i] is the first "-" of the pair.
      */
@@ -215,7 +215,7 @@ final class SqlPlaceholderScanner
     }
 
     /**
-     * MySQL's "#" line comment — Postgres has no equivalent.
+     * MySQL's "#" line comment; Postgres has no equivalent.
      *
      * @return array{0: string, 1: int}|null
      */
@@ -250,7 +250,7 @@ final class SqlPlaceholderScanner
     }
 
     /**
-     * A Postgres "$$"/"$tag$" dollar-quoted string — no equivalent on
+     * A Postgres "$$"/"$tag$" dollar-quoted string, with no equivalent on
      * MySQL, where "$" is always ordinary text.
      *
      * @return array{0: string, 1: int}|null
@@ -282,7 +282,7 @@ final class SqlPlaceholderScanner
 
     /**
      * $sql[$start] is the "/" of the opening "/*". Postgres nests block
-     * comments per its own documentation; MySQL does not — a "/*"
+     * comments per its own documentation; MySQL does not: a "/*"
      * encountered while already inside one doesn't open a second level,
      * so the very next "*\/" closes it regardless of depth.
      */
@@ -315,8 +315,8 @@ final class SqlPlaceholderScanner
     }
 
     /**
-     * Matches a Postgres dollar-quote opening delimiter — "$$" or
-     * "$tag$" — starting at $sql[$i], which must already be "$".
+     * Matches a Postgres dollar-quote opening delimiter ("$$" or
+     * "$tag$") starting at $sql[$i], which must already be "$".
      * Returns the full delimiter text or null when $i doesn't actually
      * start one: a bare "$" used as ordinary, non-quoting text, a tag
      * this grammar doesn't match, or a "$" that belongs to the
@@ -362,7 +362,7 @@ final class SqlPlaceholderScanner
      * all, or belongs to the identifier immediately to its left.
      * PostgreSQL accepts "$" inside an identifier after its first byte
      * and lexes the longest match available, so "col$tag$" is one
-     * identifier named col$tag$ — a dollar-quoted literal following an
+     * identifier named col$tag$; a dollar-quoted literal following an
      * identifier or a keyword has to be separated from it, and only
      * "col $tag$" opens one. Reading the attached form as an opener
      * both rejects valid SQL, when nothing closes the delimiter it
@@ -373,12 +373,12 @@ final class SqlPlaceholderScanner
      * with a byte an identifier may start with: a letter, "_", or a
      * byte at or above \x80, which is PostgreSQL's own byte-level rule
      * for everything non-ASCII. A run starting with a digit is a
-     * numeric literal, which "$" does not continue — "1$tag$" is the
+     * numeric literal, which "$" does not continue: "1$tag$" is the
      * integer 1 followed by a real dollar quote.
      *
      * It is the same byte set {@see dollarQuoteDelimiter()} spells a
-     * tag with, minus the "$" that ends a tag instead of continuing it
-     * — one rule deciding both which "$" can open a quote and what may
+     * tag with, minus the "$" that ends a tag instead of continuing it:
+     * one rule deciding both which "$" can open a quote and what may
      * follow it.
      */
     private static function dollarOpensQuote(string $sql, int $i): bool
@@ -423,7 +423,7 @@ final class SqlPlaceholderScanner
     /**
      * $sql[$start] is the opening delimiter's first "$"; returns the
      * byte offset just past the matching closing delimiter. Nothing
-     * inside a dollar-quoted string is special — not even a backslash —
+     * inside a dollar-quoted string is special (not even a backslash);
      * only the exact same delimiter closes it.
      */
     private static function dollarQuoteEnd(string $sql, int $start, string $delimiter, int $length): int

@@ -24,14 +24,14 @@ use Throwable;
  * A MySQL client built on mysqli's native async mode (MYSQLI_ASYNC +
  * mysqli_poll + reap_async_query): the wire protocol and all waiting run
  * inside mysqlnd at C speed, while queries still overlap across
- * connections and suspend only their own Fiber — `concurrently()`
+ * connections and suspend only their own Fiber; `concurrently()`
  * fan-out works at a fraction of a userland protocol client's CPU cost.
  *
  * Intended for persistent runtimes (FrankenPHP worker mode, or
- * RoadRunner), where one instance lives for the whole worker — a thread
- * under FrankenPHP, a separate process under RoadRunner — and its
+ * RoadRunner), where one instance lives for the whole worker (a thread
+ * under FrankenPHP, a separate process under RoadRunner), and its
  * connections are reused across requests. It works under PHP-FPM too,
- * but there {@see PdoMysqlClient} is the better fit — see
+ * but there {@see PdoMysqlClient} is the better fit; see
  * SqlConnectionFactory's driver selection.
  *
  * Event-loop integration: mysqli does not expose its socket file
@@ -39,8 +39,8 @@ use Throwable;
  * While queries are in flight, this client instead runs a zero-interval
  * repeating callback that calls mysqli_poll() with a short blocking
  * window (POLL_BLOCK_MICROSECONDS). For a request whose only outstanding
- * work is database queries — the common case, since a worker thread
- * serves one request at a time — this behaves like a plain blocking
+ * work is database queries (the common case, since a worker thread
+ * serves one request at a time), this behaves like a plain blocking
  * wait with no added latency. Other event-loop work scheduled
  * concurrently is delayed by at most one blocking window per loop turn.
  * The callback is disabled whenever no query is in flight, so an idle
@@ -52,8 +52,8 @@ use Throwable;
  * pool.
  *
  * Opening a connection blocks the worker thread. mysqli has no async
- * connect primitive at all — MYSQLI_ASYNC applies to queries, and
- * real_connect() runs the whole handshake before it returns — so a
+ * connect primitive at all (MYSQLI_ASYNC applies to queries, and
+ * real_connect() runs the whole handshake before it returns), so a
  * connection opened under load stalls every other Fiber on the thread
  * for the length of a TCP connect, a TLS handshake and an auth
  * exchange. Warm the whole pool at boot ({@see warmUp()}, which every
@@ -62,7 +62,7 @@ use Throwable;
  * the stall instead of leaving it to the platform.
  *
  * A dispatch-phase failure whose error indicates the pooled connection
- * itself died is retried once on a fresh connection — safe, because the
+ * itself died is retried once on a fresh connection, safe, because the
  * statement never reached the server. Reap-phase failures are never
  * retried, so a connection that dies while pooled costs the caller one
  * error first: a ConnectionException when the client reports the session
@@ -72,7 +72,7 @@ use Throwable;
  * execute() realizes parameter binding as escaped client-side
  * interpolation (mysqli has no async prepared-statement execution);
  * every value is escaped via real_escape_string or numeric by
- * construction, against the connection's actual charset — which this
+ * construction, against the connection's actual charset, which this
  * client always sets explicitly (utf8mb4 unless configured otherwise).
  */
 final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDatabaseIdentity
@@ -99,7 +99,7 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
     /**
      * In-flight queries, keyed by spl_object_id of the connection: the
      * Suspension waiting on the result, the connection itself for
-     * mysqli_poll(), and the SQL — kept because reaping is where the
+     * mysqli_poll(), and the SQL, kept because reaping is where the
      * server's answer arrives, and a failure there has to carry the
      * statement it belongs to.
      *
@@ -132,7 +132,7 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
      */
     private readonly SqlParamPreflight $preflight;
 
-    /** Which Fibers hold a transaction on this client — see {@see FiberTransactions}. */
+    /** Which Fibers hold a transaction on this client; see {@see FiberTransactions}. */
     private readonly FiberTransactions $transactions;
 
     private readonly ContainedSqlInstrumentation $instrumentation;
@@ -157,26 +157,26 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
     }
 
     /**
-     * Opens pooled connections now instead of on first use — up to
+     * Opens pooled connections now instead of on first use, up to
      * $connections of them (the whole pool when null), never beyond
      * {@see ConnectionOptions::$maxConnections}.
      *
      * Load-bearing under a persistent worker, not just a latency
      * optimization: mysqli_poll() is select()-based in C, so it rejects
      * any connection whose file descriptor is numbered >= FD_SETSIZE
-     * (1024) — a ceiling no event-loop extension can lift, since it
+     * (1024), a ceiling no event-loop extension can lift, since it
      * lives inside ext-mysqli itself. Connections opened at worker boot,
      * before request traffic exists, claim low descriptor numbers and
      * keep them for the process's lifetime; connections opened lazily
      * under load are numbered after every open client socket and can
      * land past the ceiling. Keep the total mysqli connections per
-     * process under ~1000 for the same reason — under FrankenPHP, where
+     * process under ~1000 for the same reason: under FrankenPHP, where
      * several worker threads share one process's fd table, that's
      * worker threads x maxConnections; under RoadRunner, where each
      * worker is its own process with its own fd table, it's just
      * maxConnections.
      *
-     * Throws {@see ConnectionException} if the server is unreachable —
+     * Throws {@see ConnectionException} if the server is unreachable;
      * a warmed pool is an explicit request, so failing to open it is an
      * error, not a silent fall-back to lazy connecting.
      */
@@ -228,7 +228,7 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
         $this->transactions->assertNone();
 
         // Ahead of runPooled(), which opens the span and takes a
-        // connection — {@see SqlParamPreflight} for why that ordering is
+        // connection; see {@see SqlParamPreflight} for why that ordering is
         // the contract.
         $query = $this->preflight->run($sql, $params);
 
@@ -396,7 +396,7 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
      * Classifies a reap-phase failure. A gone errno means the session
      * died with the statement already on its way: the connection is
      * marked broken so {@see release()} discards it instead of pooling a
-     * dead handle, and the caller gets a ConnectionException — which is
+     * dead handle, and the caller gets a ConnectionException, which is
      * what ends and discards a transaction pinned to this connection,
      * where a QueryException would leave it believing it is still open.
      * Never a {@see StaleConnectionException}: that one means "retry",
@@ -423,7 +423,7 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
     }
 
     /**
-     * Escapes the pre-flighted values into the query text — mysqli's
+     * Escapes the pre-flighted values into the query text; mysqli's
      * async mode has no server-side bind step, so this is where a value
      * meets the SQL. Escaping runs against the connection's actual
      * charset, which this client always sets explicitly.
@@ -473,7 +473,7 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
             }
 
             // A connection died instead of being handed over (or the
-            // client closed) — loop to retry or fail on the closed check.
+            // client closed); loop to retry or fail on the closed check.
         }
     }
 
@@ -507,7 +507,7 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
      * the transport is closed, whatever was in flight on it is settled,
      * and one Fiber waiting for a connection is woken to open a
      * replacement. The single way out for a connection that must not be
-     * reused — discarded by a transaction closing from another Fiber,
+     * reused: discarded by a transaction closing from another Fiber,
      * broken under a statement, or held by a client being closed.
      *
      * A connection the pool has already forgotten passes through
@@ -571,10 +571,10 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
                 // "require" encrypts without verifying the peer;
                 // "verify-ca"/"verify-full" verify against the CA bundle.
                 // mysqlnd's verification also checks the hostname, so
-                // verify-ca behaves as verify-full here — stricter than
+                // verify-ca behaves as verify-full here, stricter than
                 // asked, never looser.
                 // ssl_set() takes the private key first, then the
-                // certificate, then the CA — client credentials are null
+                // certificate, then the CA; client credentials are null
                 // unless mutual TLS was configured.
                 $connection->ssl_set($options->sslKey, $options->sslCert, $options->sslCa, null, null);
                 $flags |= \MYSQLI_CLIENT_SSL;
@@ -589,7 +589,7 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
             // The "@" mirrors pg_connect()'s treatment in the pgsql
             // driver: a refused handshake (a TLS certificate failure,
             // for one) otherwise emits a PHP warning alongside the
-            // mysqli_sql_exception this catch converts — the
+            // mysqli_sql_exception this catch converts; the
             // ConnectionException is the one voice for connect failures.
             @$connection->real_connect(
                 $this->host,
@@ -667,7 +667,7 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
 
         if ($ready === false) {
             // On failure mysqli_poll() leaves the by-ref arrays in an
-            // unspecified state — acting on them could fail every
+            // unspecified state; acting on them could fail every
             // pending query against still-healthy connections. Fail
             // only what poll itself reported nothing about, loudly.
             $this->failAll($links, new ConnectionException('mysqli_poll() failed'));

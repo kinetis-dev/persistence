@@ -17,7 +17,7 @@ use PHPUnit\Framework\TestCase;
  * exact binary float the caller bound.
  *
  * Every case here runs with `precision` and `serialize_precision` set to
- * 14 — the value a default PHP install ships `precision` at, and the one
+ * 14, the value a default PHP install ships `precision` at, and the one
  * that made a `(string)` cast or a `json_encode()` the wrong tool for
  * this. An encoding that depended on either setting fails here and
  * passes on a host that happens to have raised them.
@@ -81,7 +81,7 @@ final class FloatParameterEncodingTest extends TestCase
         self::truncating(static function () use ($value): void {
             // What both dialects accept as a numeric literal and as
             // parameter text: digits, one optional fraction, one
-            // optional exponent, and nothing else — no locale separator,
+            // optional exponent, and nothing else: no locale separator,
             // no thousands grouping, no quoting.
             self::assertMatchesRegularExpression(
                 '/^-?[0-9]+(\.[0-9]+)?(E[+-][0-9]+)?$/',
@@ -111,7 +111,7 @@ final class FloatParameterEncodingTest extends TestCase
     /**
      * printf spells the decimal separator the way LC_NUMERIC does, and a
      * comma would turn one bound value into two SQL expressions. Skipped
-     * where no comma-decimal locale is installed — musl builds carry
+     * where no comma-decimal locale is installed; musl builds carry
      * none at all.
      */
     public function test_a_comma_decimal_locale_still_encodes_a_dot(): void

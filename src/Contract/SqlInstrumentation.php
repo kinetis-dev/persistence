@@ -22,13 +22,13 @@ use Throwable;
  * the release of a connection. $system is `mysql` or `postgresql`.
  *
  * Every moment runs inline, on the Fiber issuing the statement, inside
- * the driver's own call. An implementation must be synchronous — it never
- * suspends the Fiber — bounded in time, and free of blocking I/O; anything
+ * the driver's own call. An implementation must be synchronous (it never
+ * suspends the Fiber), bounded in time, and free of blocking I/O; anything
  * it exports goes to separately owned, bounded infrastructure it hands the
  * data to.
  *
- * A client keeps its instrumentation for the client's whole lifetime — the
- * process's, under a persistent worker — so an implementation holds no
+ * A client keeps its instrumentation for the client's whole lifetime (the
+ * process's, under a persistent worker), so an implementation holds no
  * mutable request or unit-of-work state.
  *
  * queryDispatched() receives the complete SQL text. Bound parameter values
@@ -39,7 +39,7 @@ interface SqlInstrumentation
 {
     /**
      * A statement handed to a driver. {@see queryServerStarted()} marks
-     * the moment it went to the server — the gap in between is time
+     * the moment it went to the server; the gap in between is time
      * spent waiting for a free connection.
      */
     public function queryDispatched(string $system, string $sql): mixed;
@@ -61,7 +61,7 @@ interface SqlInstrumentation
     /**
      * $outcome is `commit` for a COMMIT the server acknowledged,
      * `rollback` for a ROLLBACK it acknowledged, and `unknown` for
-     * everything else — a lost or discarded connection, a finish the
+     * everything else: a lost or discarded connection, a finish the
      * server never answered, a transaction ended without sending one,
      * and one the server ended on its own.
      *

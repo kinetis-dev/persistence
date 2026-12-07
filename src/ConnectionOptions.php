@@ -9,13 +9,13 @@ use InvalidArgumentException;
 /**
  * The canonical, driver-neutral connection option set. One instance is
  * carried by a {@see ConnectionDefinition} and handed to whichever
- * driver {@see SqlConnectionFactory} constructs — each driver owns
+ * driver {@see SqlConnectionFactory} constructs; each driver owns
  * the translation from these canonical fields to its native mechanism
  * (connection-string keys for libpq, mysqli_options()/set_charset() for
  * mysqli, DSN keys and attributes for PDO).
  *
  * A field the selected driver cannot honor is a construction-time
- * InvalidArgumentException naming the field and the driver — never a
+ * InvalidArgumentException naming the field and the driver, never a
  * silent ignore. The supported matrix lives in
  * {@link https://kinetis.dev/docs/persistence.html}.
  */
@@ -23,7 +23,7 @@ final readonly class ConnectionOptions
 {
     private const string IDENTIFIER_PATTERN = '/^[A-Za-z0-9_]+$/';
 
-    /** libpq's sslmode vocabulary — the superset every driver validates against. */
+    /** libpq's sslmode vocabulary, the superset every driver validates against. */
     private const array SSL_MODES = ['disable', 'allow', 'prefer', 'require', 'verify-ca', 'verify-full'];
 
     public function __construct(
@@ -39,7 +39,7 @@ final readonly class ConnectionOptions
         public ?string $sslKey = null,
     ) {
         // charset/collation reach drivers as SQL fragments (SET NAMES) or
-        // API calls — constrain them to identifier characters so a value
+        // API calls; constrain them to identifier characters so a value
         // from the environment can never smuggle SQL along.
         self::assertIdentifiers(['charset' => $charset, 'collation' => $collation]);
 
@@ -56,7 +56,7 @@ final readonly class ConnectionOptions
         // than a partial setup any driver could act on.
         if (($sslCert === null) !== ($sslKey === null)) {
             throw new InvalidArgumentException(
-                'ConnectionOptions $sslCert and $sslKey must be set together — a client certificate is '
+                'ConnectionOptions $sslCert and $sslKey must be set together; a client certificate is '
                 . 'unusable without its private key, and vice versa.',
             );
         }
@@ -109,7 +109,7 @@ final readonly class ConnectionOptions
     }
 
     /**
-     * Whether TLS verification modes are asked for at all — drivers use
+     * Whether TLS verification modes are asked for at all; drivers use
      * this instead of re-deriving "disable means the same as unset".
      */
     public function wantsTls(): bool
@@ -121,7 +121,7 @@ final readonly class ConnectionOptions
      * The MySQL drivers' TLS profile check, at construction: MySQL clients
      * have no opportunistic TLS, verification needs a CA to verify
      * against, and a CA alongside a non-verifying mode would be silently
-     * ignored — each of those is a loud error here rather than a
+     * ignored; each of those is a loud error here rather than a
      * connection that quietly means something else.
      */
     public function validateMysqlSsl(string $driverLabel): void
@@ -137,7 +137,7 @@ final readonly class ConnectionOptions
 
         if ($verifying && $this->sslCa === null) {
             throw new InvalidArgumentException(
-                "The {$driverLabel} driver needs \$sslCa (a CA bundle path) for \$sslMode \"{$this->sslMode}\" — "
+                "The {$driverLabel} driver needs \$sslCa (a CA bundle path) for \$sslMode \"{$this->sslMode}\"; "
                 . 'there is nothing to verify the server certificate against without one.',
             );
         }
@@ -145,7 +145,7 @@ final readonly class ConnectionOptions
         if (!$verifying && $this->sslCa !== null) {
             throw new InvalidArgumentException(
                 "The {$driverLabel} driver would silently ignore \$sslCa under \$sslMode "
-                . '"' . ($this->sslMode ?? 'unset') . '" — set $sslMode to "verify-ca" or "verify-full", or unset $sslCa.',
+                . '"' . ($this->sslMode ?? 'unset') . '"; set $sslMode to "verify-ca" or "verify-full", or unset $sslCa.',
             );
         }
     }

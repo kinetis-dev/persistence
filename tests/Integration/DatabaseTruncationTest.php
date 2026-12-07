@@ -58,7 +58,7 @@ final class DatabaseTruncationTest extends DriverCase
 
     /**
      * The trait holds no transaction of its own, so code under test can
-     * open and commit one — and the committed row is still gone by the
+     * open and commit one, and the committed row is still gone by the
      * next test.
      */
     public function test_code_under_test_may_open_its_own_transaction(): void

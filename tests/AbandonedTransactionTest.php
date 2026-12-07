@@ -13,15 +13,15 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * What happens to a transaction begun straight off a link that nothing
- * ever commits, rolls back or closes — an exception path in application
+ * ever commits, rolls back or closes: an exception path in application
  * code that drops it, with no `TransactionGuard` tracking it.
  *
  * The last reference going away is the only event left, so that is where
  * the connection is given up: discarded, not rolled back on the wire,
  * because nothing running in a destructor can wait for a server's
  * answer. Proven against {@see FakePooledClient}, which carries the
- * ownership both native drivers do — the calling Fiber's entry and the
- * pinned connection — without needing a server to hold either.
+ * ownership both native drivers do (the calling Fiber's entry and the
+ * pinned connection) without needing a server to hold either.
  */
 final class AbandonedTransactionTest extends TestCase
 {

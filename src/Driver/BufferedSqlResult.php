@@ -9,7 +9,7 @@ use Kinetis\Persistence\Contract\SqlResult;
 use Traversable;
 
 /**
- * The one buffered result implementation every driver shares — see
+ * The one buffered result implementation every driver shares; see
  * {@see SqlResult} for why buffering is part of the contract.
  *
  * @implements IteratorAggregate<int, array<string, mixed>>

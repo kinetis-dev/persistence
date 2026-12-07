@@ -50,12 +50,12 @@ use Throwable;
  *
  * One statement is in flight per connection;
  * {@see ConnectionOptions::$maxConnections} bounds fan-out width, and
- * callers beyond it wait for a connection like any pool — a slot is
+ * callers beyond it wait for a connection like any pool; a slot is
  * reserved for the whole of an opening attempt, since connecting
  * suspends. Dispatch-phase failures on a dead pooled connection are
  * retried once on a fresh one; reap-phase failures never are, so a
  * connection that dies while pooled costs the caller one QueryException
- * before the retry path takes over — see {@see StaleConnectionException}
+ * before the retry path takes over; see {@see StaleConnectionException}
  * for the full sequence.
  *
  * Intended primarily for persistent runtimes (FrankenPHP worker mode, or
@@ -88,8 +88,8 @@ final class PgsqlAsyncClient implements PostgresLink, ReportsJsonDepth, ReportsD
      * Fibers cannot start more attempts than the pool has room for.
      *
      * {@see close()} reaches an attempt through this: it wakes the
-     * Fiber, whose own cleanup cancels its watchers, and drops the entry
-     * — which is what tells that Fiber to publish nothing.
+     * Fiber, whose own cleanup cancels its watchers, and drops the entry,
+     * which is what tells that Fiber to publish nothing.
      *
      * @var array<int, array{Connection, (Closure(?Throwable): void)|null}>
      */
@@ -109,7 +109,7 @@ final class PgsqlAsyncClient implements PostgresLink, ReportsJsonDepth, ReportsD
      */
     private readonly SqlParamPreflight $preflight;
 
-    /** Which Fibers hold a transaction on this client — see {@see FiberTransactions}. */
+    /** Which Fibers hold a transaction on this client; see {@see FiberTransactions}. */
     private readonly FiberTransactions $transactions;
 
     private readonly ContainedSqlInstrumentation $instrumentation;
@@ -146,16 +146,16 @@ final class PgsqlAsyncClient implements PostgresLink, ReportsJsonDepth, ReportsD
     }
 
     /**
-     * Opens pooled connections now instead of on first use — up to
+     * Opens pooled connections now instead of on first use, up to
      * $connections of them (the whole pool when null), never beyond
      * {@see ConnectionOptions::$maxConnections}. Saves the first
      * requests' connection handshakes; this driver has no descriptor-
      * numbering constraint (its sockets are watched through the event
-     * loop, where an extension backend lifts the select() limit —
+     * loop, where an extension backend lifts the select() limit,
      * unlike {@see MysqliAsyncClient::warmUp()}, where warming is
      * load-bearing).
      *
-     * Throws {@see ConnectionException} if the server is unreachable —
+     * Throws {@see ConnectionException} if the server is unreachable;
      * a warmed pool is an explicit request, so failing to open it is an
      * error, not a silent fall-back to lazy connecting.
      */
@@ -184,7 +184,7 @@ final class PgsqlAsyncClient implements PostgresLink, ReportsJsonDepth, ReportsD
         $this->transactions->assertNone();
 
         // Ahead of runPooled(), which opens the span and takes a
-        // connection — {@see SqlParamPreflight} for why that ordering is
+        // connection; see {@see SqlParamPreflight} for why that ordering is
         // the contract.
         $query = $this->preflight->run($sql, $params);
 
@@ -338,7 +338,7 @@ final class PgsqlAsyncClient implements PostgresLink, ReportsJsonDepth, ReportsD
 
         // pg_send_query_params() carries the values alongside the query
         // rather than inside the rewritten text, so this is where they
-        // are encoded — every one of them already held to the value
+        // are encoded, every one of them already held to the value
         // contract, which is why these arms are the whole set.
         $encoded = \array_map(static fn (null|bool|int|float|string $value): ?string => match (true) {
             $value === null => null,
@@ -367,7 +367,7 @@ final class PgsqlAsyncClient implements PostgresLink, ReportsJsonDepth, ReportsD
      * nonblocking mode" is spelled.
      *
      * Only in that mode does libpq queue output rather than block on it,
-     * and pg_connection_busy() — which draining a result runs — puts it
+     * and pg_connection_busy() (which draining a result runs) puts it
      * back into blocking mode, where the next pg_send_query*() flushes
      * the whole statement synchronously and stalls every Fiber on the
      * worker thread behind one large parameter. Hence before every
@@ -394,8 +394,8 @@ final class PgsqlAsyncClient implements PostgresLink, ReportsJsonDepth, ReportsD
      * Queued output is waited on in both directions, which is libpq's
      * own rule for it: readable and writable both continue the flush,
      * and a readable socket has input to consume first. The server
-     * talks back while a statement is still going out — NOTICE and
-     * NOTIFY traffic reaches a client mid-dispatch — and a client
+     * talks back while a statement is still going out (NOTICE and
+     * NOTIFY traffic reaches a client mid-dispatch), and a client
      * watching only for writability never drains it, so both socket
      * buffers fill and neither side can move.
      */
@@ -453,8 +453,8 @@ final class PgsqlAsyncClient implements PostgresLink, ReportsJsonDepth, ReportsD
     }
 
     /**
-     * The onReadable callback for one connection: consume input, then —
-     * with output still queued — flush again, or else take whichever
+     * The onReadable callback for one connection: consume input, then,
+     * with output still queued, flush again, or else take whichever
      * results libpq has finished parsing.
      *
      * Consuming first is what keeps the reverse direction moving while
@@ -490,7 +490,7 @@ final class PgsqlAsyncClient implements PostgresLink, ReportsJsonDepth, ReportsD
      * Flushes what libpq still has queued for the statement in flight
      * and reports whether the whole statement is now out. pg_flush()
      * answers 0 while output remains, true once it is all gone, and
-     * false when the connection failed under it — the one case that
+     * false when the connection failed under it, the one case that
      * settles the waiter here.
      */
     private function flushOut(PgsqlAsyncConnection $connection): bool
@@ -517,7 +517,7 @@ final class PgsqlAsyncClient implements PostgresLink, ReportsJsonDepth, ReportsD
      * Takes whichever results libpq has finished parsing. It returns
      * without settling anything while more are outstanding, so a query
      * whose results arrive in several pieces costs several callbacks
-     * rather than one blocking wait — pg_get_result() blocks whenever
+     * rather than one blocking wait; pg_get_result() blocks whenever
      * the next result is not parsed yet, and blocking here would stall
      * every other Fiber on the worker thread.
      */
@@ -766,14 +766,14 @@ final class PgsqlAsyncClient implements PostgresLink, ReportsJsonDepth, ReportsD
      * Takes one connection out of service for good: the pool forgets it,
      * the transport goes, whatever was in flight on it is settled, and
      * one Fiber waiting for a connection is woken to open a replacement.
-     * The single way out for a connection that must not be reused —
+     * The single way out for a connection that must not be reused:
      * discarded by a transaction closing from another Fiber, broken
      * under a statement, put into COPY, or held by a client being
      * closed. $failure is the answer the waiting Fiber gets.
      *
      * A connection the pool has already forgotten passes through
      * untouched, so an owner resuming into its own terminal transition
-     * settles nothing twice — and closing a libpq handle twice is an
+     * settles nothing twice, and closing a libpq handle twice is an
      * error, not a no-op.
      */
     private function abort(PgsqlAsyncConnection $connection, ?Throwable $failure = null): void
@@ -818,8 +818,8 @@ final class PgsqlAsyncClient implements PostgresLink, ReportsJsonDepth, ReportsD
     /**
      * Ends the transport under libpq, so closing the handle has nothing
      * left to wait for. ext-pgsql closes a connection by reading every
-     * outstanding result first, which on a statement still running — or
-     * a COPY the server is waiting on input for — is a blocking wait the
+     * outstanding result first, which on a statement still running (or
+     * a COPY the server is waiting on input for) is a blocking wait the
      * whole event loop pays, and in the COPY case one with no end.
      * Shutting the socket down in both directions makes every further
      * read end in EOF instead, which is what drives libpq to report the
@@ -846,7 +846,7 @@ final class PgsqlAsyncClient implements PostgresLink, ReportsJsonDepth, ReportsD
         // One read, not a loop: pg_consume_input() answering true says
         // that nothing failed, not that anything arrived, so looping on
         // it spins for as long as a live connection has nothing to say.
-        // Bounding this needs no loop anyway — the shutdown above is
+        // Bounding this needs no loop anyway; the shutdown above is
         // what makes every read from here on report EOF, and this one
         // hands libpq that EOF, so the close that follows finds a
         // connection it already knows is gone.
@@ -923,7 +923,7 @@ final class PgsqlAsyncClient implements PostgresLink, ReportsJsonDepth, ReportsD
         // Only now is there one descriptor to name. libpq closes its
         // socket and opens another for the next address a host resolved
         // to, and socket_import_stream() captures whichever descriptor
-        // the stream resolves to at that moment — the stream itself
+        // the stream resolves to at that moment; the stream itself
         // resolves libpq's current one on every use, so importing it
         // before the handshake settled could hand disposal a socket the
         // finished connection never runs on.
@@ -961,7 +961,7 @@ final class PgsqlAsyncClient implements PostgresLink, ReportsJsonDepth, ReportsD
         /** @var list<string> $watchers */
         $watchers = [];
         // Readiness, the deadline and close() all settle this wait, and
-        // whichever gets there first cancels the others — resuming a
+        // whichever gets there first cancels the others; resuming a
         // Suspension twice is an error, not a no-op.
         $wake = static function (?Throwable $error) use ($suspension, &$watchers): void {
             if ($watchers === []) {

@@ -23,7 +23,7 @@ use Throwable;
  *
  * It stands for the two native transactions in the state-machine tests.
  * MysqliAsyncTransaction and PgsqlAsyncTransaction pin a live connection
- * handed to them by their client — a mysqli, a PgSql\Connection — which
+ * handed to them by their client (a mysqli, a PgSql\Connection), which
  * cannot exist without a reachable server. What their base class decides
  * on its own is ownership, one terminal transition, and how a statement's
  * outcome changes the transaction's state; all of that is here.
@@ -48,7 +48,7 @@ class FakeDriverTransaction extends AbstractTransaction implements MysqlTransact
     public ?Throwable $failNextDispatch = null;
 
     /**
-     * Runs inside a dispatch, before it answers — the window where the
+     * Runs inside a dispatch, before it answers: the window where the
      * statement is on the wire and the owning Fiber is suspended.
      */
     public ?Closure $duringDispatch = null;
@@ -57,7 +57,7 @@ class FakeDriverTransaction extends AbstractTransaction implements MysqlTransact
     public ?Throwable $failFinish = null;
 
     /**
-     * Runs inside finish(), before it answers — the window where the
+     * Runs inside finish(), before it answers: the window where the
      * COMMIT is on the wire, the transaction accepts nothing further,
      * and its connection is still pinned.
      */
@@ -75,7 +75,7 @@ class FakeDriverTransaction extends AbstractTransaction implements MysqlTransact
     public bool $onConnection = true;
 
     /**
-     * What isTerminalFailure() reports — the MySQL transactions' answer
+     * What isTerminalFailure() reports: the MySQL transactions' answer
      * for a lock-wait timeout or a deadlock ({@see MysqlLockFailure}).
      */
     public bool $terminal = false;

@@ -8,7 +8,7 @@ use PDO;
 use PDOException;
 
 /**
- * A PDO connection whose ROLLBACK the server refuses — what a session
+ * A PDO connection whose ROLLBACK the server refuses: what a session
  * that died between the last statement and the rollback looks like from
  * here. It is the one way to reach the terminal transition's failure
  * path without a server to break on purpose.

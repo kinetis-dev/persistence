@@ -13,7 +13,7 @@ use Kinetis\Persistence\Exception\SqlException;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
- * The stale-connection policy against a killed server session — the
+ * The stale-connection policy against a killed server session, the
  * async drivers only, since retrying a statement means moving it to
  * another connection and only a pool has one. What a PDO client does
  * with a session it can no longer use is
@@ -28,10 +28,10 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * always transparent":
  *
  *   1. The call right after the kill fails, and never with a
- *      StaleConnectionException — that class means "retry", and this
- *      statement may already have executed. The dispatch succeeded —
- *      writing to a socket whose peer is gone is buffered locally, not
- *      an error — so the death is only discovered while reaping the
+ *      StaleConnectionException; that class means "retry", and this
+ *      statement may already have executed. The dispatch succeeded
+ *      (writing to a socket whose peer is gone is buffered locally, not
+ *      an error), so the death is only discovered while reaping the
  *      result. Which failure the caller sees is what each client can
  *      tell: mysqli reports the session gone (a ConnectionException,
  *      which is also what ends and discards a transaction pinned to
@@ -39,7 +39,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
  *      result before the socket closes (a QueryException).
  *   2. The next call is transparent. That dispatch does fail
  *      immediately against the now-known-dead socket, which is exactly
- *      the StaleConnectionException path — the connection is marked
+ *      the StaleConnectionException path: the connection is marked
  *      broken, torn down, and the query retried once on a fresh one.
  *
  * So a dead pooled connection costs the caller exactly one error, never
@@ -73,7 +73,7 @@ final class StaleConnectionRetryTest extends DriverCase
             self::serverSessionId($driver, $db);
             self::fail('the first call after the kill is expected to surface the reap-phase failure');
         } catch (SqlException $e) {
-            // Step 1: not retried, by design — see the class docblock.
+            // Step 1: not retried, by design; see the class docblock.
             self::assertNotInstanceOf(StaleConnectionException::class, $e);
             self::assertInstanceOf(
                 self::isMysql($driver) ? ConnectionException::class : QueryException::class,

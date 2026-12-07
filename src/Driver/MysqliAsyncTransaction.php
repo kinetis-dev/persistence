@@ -58,7 +58,7 @@ final class MysqliAsyncTransaction extends AbstractTransaction implements MysqlT
 
     /**
      * mysqli exposes no transaction-status accessor, so an implicit
-     * commit — which on MySQL any DDL statement causes — cannot be seen
+     * commit (which on MySQL any DDL statement causes) cannot be seen
      * here at all; keep DDL and raw transaction control out of a
      * transaction on this driver. What the server does report is the
      * error number on a statement it rolled the transaction back for,

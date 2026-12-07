@@ -8,7 +8,7 @@ use Kinetis\Persistence\Exception\ConnectionException;
 
 /**
  * Thrown only for a *dispatch-phase* failure that indicates the pooled
- * connection itself died (server closed an idle socket, network drop) —
+ * connection itself died (server closed an idle socket, network drop),
  * i.e. the query never reached the server, so retrying it on a fresh
  * connection is safe even for non-idempotent statements. Reap-phase
  * failures (the server died *after* the query was sent) are never
@@ -19,7 +19,7 @@ use Kinetis\Persistence\Exception\ConnectionException;
  * connection dies, which is not "nothing": writing to a socket whose
  * peer is already gone is buffered locally rather than failing, so the
  * first query on a newly-dead connection dispatches fine and only
- * discovers the death while reaping — one error the caller has to
+ * discovers the death while reaping: one error the caller has to
  * handle, a ConnectionException where the client can tell the session
  * is gone and a QueryException where the server answered. The dispatch
  * after that does fail immediately, which is this class's path: mark

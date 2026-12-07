@@ -18,7 +18,7 @@ use Throwable;
  *
  * ext-pgsql closes a connection by reading every outstanding result
  * first, so a statement still running costs the whole event loop that
- * wait — and a connection the server has put into COPY would wait for
+ * wait, and a connection the server has put into COPY would wait for
  * input that never comes. Disposal ends the transport instead, which is
  * the one path both cases take.
  *
@@ -124,7 +124,7 @@ final class PgsqlDisposalTest extends DriverCase
     /**
      * The connection COPY broke is replaced rather than pooled. With
      * room for exactly one, the query after it can only be answered on a
-     * new connection — a different backend, which is also what proves
+     * new connection, a different backend, which is also what proves
      * the server let the old session go.
      */
     public function test_the_pool_replaces_the_connection_copy_broke(): void
@@ -148,7 +148,7 @@ final class PgsqlDisposalTest extends DriverCase
     /**
      * The connection arguments for one transport: the ordinary ones, or
      * the same server addressed through the socket directory named by
-     * $environmentKey — libpq reads a host starting with "/" as one.
+     * $environmentKey; libpq reads a host starting with "/" as one.
      *
      * @return array{string, string, string, string, int}
      */
@@ -163,7 +163,7 @@ final class PgsqlDisposalTest extends DriverCase
         $directory = \getenv($environmentKey);
 
         if ($directory === false) {
-            self::markTestSkipped("{$environmentKey} is not set — the Unix-domain case is environment-gated.");
+            self::markTestSkipped("{$environmentKey} is not set; the Unix-domain case is environment-gated.");
         }
 
         $args[0] = $directory;

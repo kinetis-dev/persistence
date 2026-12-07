@@ -14,7 +14,7 @@ use PHPUnit\Framework\TestCase;
  * A statement run through a transaction reports the same three query
  * moments a statement run on a client does. A transaction pins its
  * connection and dispatches on it directly, so the client's own
- * instrumentation wrappers never see these statements — which is why
+ * instrumentation wrappers never see these statements, which is why
  * {@see \Kinetis\Persistence\Driver\AbstractTransaction} reports them
  * itself, once each, around the driver call alone.
  */

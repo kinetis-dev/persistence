@@ -17,7 +17,7 @@ final class DatabaseIsolation
 {
     /**
      * Table names reach SQL as identifiers, not bound parameters, so they
-     * are constrained to identifier characters — a test-only helper is
+     * are constrained to identifier characters; a test-only helper is
      * still a place a variable table name could smuggle SQL through.
      */
     public static function assertPlainIdentifier(string $table): void

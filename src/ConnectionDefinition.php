@@ -13,7 +13,7 @@ use InvalidArgumentException;
  * open at construction.
  *
  * $port defaults to the dialect's own (3306 for `mysql`, 5432 for
- * `pgsql`). $driver is `auto`, `native` or `pdo` — see
+ * `pgsql`). $driver is `auto`, `native` or `pdo`; see
  * {@see SqlConnectionFactory} for what each selects. $warmConnections
  * above zero connects while the client is built instead of on first use.
  */

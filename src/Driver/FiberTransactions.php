@@ -15,7 +15,7 @@ use Kinetis\Persistence\Exception\TransactionException;
  * second Fiber running its own queries is served on its own connection
  * and must keep working, while the Fiber holding a transaction would
  * otherwise have its root-link statement land on a different connection,
- * in autocommit, outside the transaction it believes it is in — and stay
+ * in autocommit, outside the transaction it believes it is in, and stay
  * there after a rollback. A Fiber may hold several transactions at once,
  * each on its own connection, so this counts entries rather than
  * answering yes/no.
@@ -45,7 +45,7 @@ final class FiberTransactions
     }
 
     /**
-     * Drops one entry for $owner — the Fiber {@see open()} recorded, whichever Fiber ends the transaction.
+     * Drops one entry for $owner: the Fiber {@see open()} recorded, whichever Fiber ends the transaction.
      *
      * @param Fiber<mixed, mixed, mixed, mixed>|null $owner
      */

@@ -21,7 +21,7 @@ use stdClass;
  *
  * MysqliAsyncClient and PgsqlAsyncClient need a reachable server to
  * exist at all, and what a transaction holds of either beyond the live
- * connection is exactly this bookkeeping — an owner entry and a pinned
+ * connection is exactly this bookkeeping: an owner entry and a pinned
  * connection, both of which every way out of a transaction has to give
  * up.
  *

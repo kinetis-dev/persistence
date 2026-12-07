@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Kinetis\Persistence\Driver;
 
 /**
- * Normalizes a raw MySQL-reported last-insert-id — mysqli's own
+ * Normalizes a raw MySQL-reported last-insert-id (mysqli's own
  * $insert_id (an int within PHP's integer range, a string past it) or
- * PDO::lastInsertId()'s string|false — into the int|string|null shape
+ * PDO::lastInsertId()'s string|false) into the int|string|null shape
  * {@see \Kinetis\Persistence\Contract\SqlResult::getLastInsertId()}
  * promises. Shared by MysqliAsyncClient and PdoMysqlClient so neither
  * can apply a different rule than the other.

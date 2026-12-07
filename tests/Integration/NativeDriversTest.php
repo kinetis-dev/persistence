@@ -214,7 +214,7 @@ final class NativeDriversTest extends DriverCase
 
     public function test_mysqli_honors_connect_timeout_and_compression_options(): void
     {
-        // Constructs and round-trips with both options set — proving the
+        // Constructs and round-trips with both options set, proving the
         // translated mysqli_options/flags don't break the handshake.
         $db = self::makeClient('mysqli-async', new ConnectionOptions(connectTimeout: 5, compression: true));
 
@@ -230,7 +230,7 @@ final class NativeDriversTest extends DriverCase
         $row = $db->query("SELECT CAST('1234567890.12345678901234567890' AS DECIMAL(40,20)) AS d")->fetchRow();
 
         self::assertNotNull($row);
-        // DECIMAL/NUMERIC is arbitrary-precision — a float cast would
+        // DECIMAL/NUMERIC is arbitrary-precision; a float cast would
         // silently lose digits, so every driver returns it verbatim.
         self::assertSame('1234567890.12345678901234567890', $row['d']);
 
@@ -264,7 +264,7 @@ final class NativeDriversTest extends DriverCase
      * close() with a transaction still in flight tears the pinned
      * connection down with every other one, and the transaction is over
      * with the session that held it. Its own rollback() then sends
-     * nothing — there is nothing left on the connection to roll back —
+     * nothing (there is nothing left on the connection to roll back)
      * and must not tear the handle down a second time: closing a
      * libpq/mysqli handle twice is an error, not a no-op.
      */
@@ -325,7 +325,7 @@ final class NativeDriversTest extends DriverCase
     /**
      * Each driver's own failure point supplies the SQLSTATE. A duplicate
      * key is a unique violation on every driver, and a NOT NULL violation
-     * — SQLSTATE 23000 on the MySQL family, the same as a duplicate — is
+     * (SQLSTATE 23000 on the MySQL family, the same as a duplicate) is
      * not. The in-transaction case covers the PDO drivers' separate
      * transaction path.
      */

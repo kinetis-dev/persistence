@@ -19,7 +19,7 @@ use WeakReference;
 
 /**
  * A PDO client is one connection, so a transaction owns the whole client
- * while it lasts — and the client outlives any one session it holds.
+ * while it lasts, and the client outlives any one session it holds.
  * Proven against in-memory SQLite connections through
  * {@see FakePdoClient}, which runs the same PdoExecutionTrait both real
  * PDO clients do.
@@ -193,7 +193,7 @@ final class PdoTransactionOwnershipTest extends TestCase
 
     /**
      * The other session policy, which kinetis/migrations runs on: what a
-     * single-session client holds — an advisory lock — lives in the
+     * single-session client holds (an advisory lock) lives in the
      * session, so losing it closes the client. The caller finds out,
      * instead of carrying on against an unlocked replacement.
      */
@@ -244,7 +244,7 @@ final class PdoTransactionOwnershipTest extends TestCase
      * abandoned transaction is sitting on, for the rest of the client's
      * life. `DB_DRIVER=auto` picks PDO for every process that is not a
      * persistent worker, a queue worker included, where that life runs
-     * far past one request — so what the client is left with is a fresh
+     * far past one request, so what the client is left with is a fresh
      * session, not none at all.
      */
     public function test_dropping_an_abandoned_transaction_replaces_the_session(): void
@@ -294,7 +294,7 @@ final class PdoTransactionOwnershipTest extends TestCase
     /**
      * A completed transaction someone kept a variable pointing at holds
      * nothing of the session: not the handle, not the closures bound to
-     * the client, and not the statement memo — a PDOStatement keeps its
+     * the client, and not the statement memo; a PDOStatement keeps its
      * connection open as surely as the handle does, so a retained object
      * holding one would hold the session, and its locks, with it.
      */
@@ -329,8 +329,8 @@ final class PdoTransactionOwnershipTest extends TestCase
 
     /**
      * Discarding empties it instead. Anything still holding the memo
-     * would otherwise keep prepared statements — and with them the
-     * session the server is waiting to discard — alive.
+     * would otherwise keep prepared statements (and with them the
+     * session the server is waiting to discard) alive.
      */
     public function test_discarding_empties_the_client_statement_memo(): void
     {
@@ -404,8 +404,8 @@ final class PdoTransactionOwnershipTest extends TestCase
 
     /**
      * PDO::inTransaction() reads the transaction status the server sent
-     * with the last packet, so a transaction the server ended — which on
-     * MySQL any DDL statement does — is visible here. Rolling the
+     * with the last packet, so a transaction the server ended (which on
+     * MySQL any DDL statement does) is visible here. Rolling the
      * connection back underneath the object stands in for that: what
      * matters is that the next statement is refused rather than run in
      * autocommit.
@@ -431,8 +431,8 @@ final class PdoTransactionOwnershipTest extends TestCase
     /**
      * Inspecting such a transaction is what settles it: isActive() hands
      * the connection back rather than only reporting the transaction
-     * gone. Nothing closes the object afterwards — TransactionGuard's
-     * disposal sweep skips a transaction that answers false — so a
+     * gone. Nothing closes the object afterwards (TransactionGuard's
+     * disposal sweep skips a transaction that answers false), so a
      * client left owned would refuse every later statement and every
      * later transaction for the rest of its life.
      */
@@ -453,7 +453,7 @@ final class PdoTransactionOwnershipTest extends TestCase
 
     /**
      * Every property of $transaction still pointing at the physical
-     * session — the handle itself, the memo of statements prepared on
+     * session: the handle itself, the memo of statements prepared on
      * it, or a closure bound to the client that owns it. Walks the class
      * hierarchy: getProperties() answers for one class at a time, and
      * these are private to the base.

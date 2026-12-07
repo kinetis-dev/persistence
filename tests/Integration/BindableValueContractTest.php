@@ -16,15 +16,15 @@ use stdClass;
  * anything else is refused with one diagnostic on all four drivers,
  * through a client and through a transaction alike.
  *
- * The four drivers reach a value by different routes — PDO binds it,
+ * The four drivers reach a value by different routes (PDO binds it,
  * mysqli escapes it into the SQL text, ext-pgsql sends it alongside
- * the query — so parity across those routes is what these cases pin.
+ * the query), so parity across those routes is what these cases pin.
  * The other half is what a refusal costs the caller: the same client,
  * or the same transaction, still serves afterwards, and still binds
  * each position where it was written.
  *
- * Where a refused call stops — ahead of the telemetry span, the pool,
- * the connection and the prepare — is settled by
+ * Where a refused call stops (ahead of the telemetry span, the pool,
+ * the connection and the prepare) is settled by
  * {@see \Kinetis\Persistence\Tests\PreDispatchPreflightTest} against
  * spies that can observe it; a SELECT against a real server cannot.
  */
@@ -56,8 +56,8 @@ final class BindableValueContractTest extends DriverCase
         \fclose($stream);
 
         // Every refusal above cost the link nothing it needs to keep
-        // serving: the same client — or the same transaction, still its
-        // own — answers the next correct call, with both arguments
+        // serving: the same client (or the same transaction, still its
+        // own) answers the next correct call, with both arguments
         // arriving at the positions they were written for.
         $row = $link->execute($sql, ['fine', 'also fine'])->fetchRow();
 

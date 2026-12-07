@@ -18,12 +18,12 @@ use Revolt\EventLoop;
 use Throwable;
 
 /**
- * TLS against real, certificate-configured servers — environment-gated
+ * TLS against real, certificate-configured servers, environment-gated
  * like every other real-backend test here. Skips unless MYSQL_TLS_HOST/
  * POSTGRES_TLS_HOST are set, together with TLS_CA (the CA bundle the
  * servers' certificates chain to) and TLS_WRONG_CA (a CA they do not,
  * for the fail-closed checks). The MySQL user must be created with
- * REQUIRE SSL, so a plaintext connection is refused — that refusal is
+ * REQUIRE SSL, so a plaintext connection is refused; that refusal is
  * what proves the TLS connections are genuinely negotiated rather than
  * silently falling back to cleartext.
  */
@@ -138,7 +138,7 @@ final class TlsTest extends TestCase
         self::requireClientCert();
 
         // Server-side TLS only: correct certificate chain, no client
-        // identity — the REQUIRE X509 user must reject it.
+        // identity; the REQUIRE X509 user must reject it.
         $db = self::mysqlClient($driver, new ConnectionOptions(
             sslMode: 'verify-full',
             sslCa: self::env('TLS_CA'),
@@ -261,7 +261,7 @@ final class TlsTest extends TestCase
         $cert = \getenv('TLS_CLIENT_CERT');
 
         if ($cert === false) {
-            self::markTestSkipped('TLS_CLIENT_CERT is not set — mutual-TLS tests are environment-gated.');
+            self::markTestSkipped('TLS_CLIENT_CERT is not set; mutual-TLS tests are environment-gated.');
         }
 
         return $cert;
@@ -272,7 +272,7 @@ final class TlsTest extends TestCase
         $host = \getenv('MYSQL_TLS_HOST');
 
         if ($host === false) {
-            self::markTestSkipped('MYSQL_TLS_HOST is not set — TLS tests are environment-gated.');
+            self::markTestSkipped('MYSQL_TLS_HOST is not set; TLS tests are environment-gated.');
         }
 
         $args = [
@@ -292,7 +292,7 @@ final class TlsTest extends TestCase
         $host = \getenv('POSTGRES_TLS_HOST');
 
         if ($host === false) {
-            self::markTestSkipped('POSTGRES_TLS_HOST is not set — TLS tests are environment-gated.');
+            self::markTestSkipped('POSTGRES_TLS_HOST is not set; TLS tests are environment-gated.');
         }
 
         $args = [
@@ -319,7 +319,7 @@ final class TlsTest extends TestCase
         $value = \getenv($name);
 
         if ($value === false) {
-            self::markTestSkipped("{$name} is not set — TLS tests are environment-gated.");
+            self::markTestSkipped("{$name} is not set; TLS tests are environment-gated.");
         }
 
         return $value;

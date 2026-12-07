@@ -23,9 +23,9 @@ API-first applications, developed in the
 [kinetis-dev/kinetis](https://github.com/kinetis-dev/kinetis) monorepo.
 Usable standalone: it depends on no Kinetis package.
 
-MySQL and Postgres through runtime-matched drivers — native
+MySQL and Postgres through runtime-matched drivers: native
 `ext-mysqli`/`ext-pgsql` async clients under a persistent worker, PDO
-under boot-and-die — all presenting this package's own
+under boot-and-die. All of them present this package's own
 `Contract\SqlLink`/`Contract\SqlTransaction` abstraction, so nothing
 above the driver needs to know which one it's talking to.
 
@@ -57,10 +57,10 @@ try {
 
 `ConnectionDefinition` holds the dialect (`mysql` or `pgsql`), the
 driver selection, host, port (the dialect's own by default), database,
-credentials, `ConnectionOptions` — charset, TLS, connect timeout, pool
-width — and how many connections to open at construction.
+credentials, `ConnectionOptions` (charset, TLS, connect timeout, pool
+width) and how many connections to open at construction.
 `SqlConnectionFactory::create()` builds the client its driver selection
-names: `native` (mysqli or ext-pgsql async), `pdo`, or `auto` — native
+names: `native` (mysqli or ext-pgsql async), `pdo`, or `auto`, which picks native
 under FrankenPHP worker mode or RoadRunner, PDO everywhere else.
 `SqlConnectionFactory::singleSession()` builds a PDO client pinned to
 the first session it opens, which never opens a replacement: the client
@@ -75,7 +75,7 @@ call, without sending the failed statement again.
   commits on success and rolls back on any throw. A transaction begun
   with the guard's own `beginTransaction()` and held open across calls is
   tracked until the unit of work ends, where the host calls
-  `rollbackDangling()` — from a `finally`, so it runs whether the work
+  `rollbackDangling()` from a `finally`, so it runs whether the work
   returned or threw. It closes every tracked transaction still open,
   logs a warning for each, and rethrows the first cleanup failure once
   all have been attempted. A guard is never shared between units of
@@ -123,16 +123,16 @@ interface has an unknown identity.
 
 Every persistence failure is an `Exception\SqlException`:
 
-- **`Exception\ConnectionException`** — connecting failed, or an
+- **`Exception\ConnectionException`**: connecting failed, or an
   established connection died.
-- **`Exception\QueryException`** — a statement was rejected or failed.
+- **`Exception\QueryException`**: a statement was rejected or failed.
   `getQuery()` is its SQL text, `getCode()` the server's own error number
   (`0` where none was reported), and `getSqlState()` the SQLSTATE the
   server or driver reported, or `null`.
-- **`Exception\TransactionException`** — transaction misuse: a statement
+- **`Exception\TransactionException`**: transaction misuse, meaning a statement
   on a transaction the server or the application already ended, nesting
   the driver refuses, or a failed `COMMIT`/`ROLLBACK`.
-  - **`Exception\TransactionAbortedException`** — `commit()` on a
+  - **`Exception\TransactionAbortedException`**: `commit()` on a
     PostgreSQL transaction in which a statement failed. PostgreSQL aborts
     the transaction at the first failed statement, so `commit()` rolls it
     back: the outcome is known, and nothing was committed. `getPrevious()`
@@ -163,14 +163,14 @@ Pass a `Contract\SqlInstrumentation` as either factory method's second
 argument to receive what every client and transaction reports: a query
 dispatched, sent to the server, and reaped; a transaction started, and
 ended as `commit`, `rollback` or `unknown`. A transaction's own `BEGIN`,
-`COMMIT` and `ROLLBACK` are not query moments — the started/ended pair is
-what reports them — while every statement run through the transaction
+`COMMIT` and `ROLLBACK` are not query moments, since the started/ended pair
+reports them, while every statement run through the transaction
 reports all three. A client contains any failure its instrumentation
 throws, so instrumentation cannot change a query result, a transaction
 outcome or the release of a connection.
 
 Every moment runs inline on the query's Fiber: an implementation must not
-suspend, must stay bounded, and must perform no blocking I/O — anything
+suspend, must stay bounded, and must perform no blocking I/O. Anything
 it exports goes to separately owned, bounded infrastructure. A client
 keeps its instrumentation for its whole lifetime, so the implementation
 holds no mutable request or unit-of-work state. `queryDispatched()`
@@ -201,4 +201,4 @@ Requires PHP 8.4 or 8.5, plus the extension for the driver you use:
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

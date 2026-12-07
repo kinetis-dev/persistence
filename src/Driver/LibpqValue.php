@@ -9,8 +9,8 @@ namespace Kinetis\Persistence\Driver;
  * Postgres clients: {@see PgsqlAsyncClient} builds one directly, and
  * pdo_pgsql translates its DSN into one before libpq parses it. Without
  * the quotes a value carrying a space becomes two connection parameters
- * — `application_name=My App` sets `application_name=My` and then fails
- * on `App`.
+ * (`application_name=My App` sets `application_name=My` and then fails
+ * on `App`).
  *
  * @internal
  */
