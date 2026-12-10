@@ -48,7 +48,7 @@ final class SqlConnectionFactoryTest extends TestCase
 
     public function test_auto_selects_pdo_outside_a_persistent_runtime(): void
     {
-        self::withEnvironment(['RR_MODE' => null], static function (): void {
+        self::withEnvironment(['RR_MODE' => null, 'KINETIS_RUNTIME' => null], static function (): void {
             self::assertInstanceOf(PdoMysqlClient::class, SqlConnectionFactory::create(self::definition('mysql')));
             self::assertInstanceOf(PdoPgsqlClient::class, SqlConnectionFactory::create(self::definition('pgsql')));
         });
@@ -59,6 +59,21 @@ final class SqlConnectionFactoryTest extends TestCase
         self::withEnvironment(['RR_MODE' => 'http'], static function (): void {
             self::assertInstanceOf(MysqliAsyncClient::class, SqlConnectionFactory::create(self::definition('mysql')));
             self::assertInstanceOf(PgsqlAsyncClient::class, SqlConnectionFactory::create(self::definition('pgsql')));
+        });
+    }
+
+    public function test_auto_selects_native_under_the_amphp_runtime(): void
+    {
+        self::withEnvironment(['KINETIS_RUNTIME' => 'amphp', 'RR_MODE' => null], static function (): void {
+            self::assertInstanceOf(MysqliAsyncClient::class, SqlConnectionFactory::create(self::definition('mysql')));
+            self::assertInstanceOf(PgsqlAsyncClient::class, SqlConnectionFactory::create(self::definition('pgsql')));
+        });
+    }
+
+    public function test_auto_selects_pdo_for_another_kinetis_runtime_value(): void
+    {
+        self::withEnvironment(['KINETIS_RUNTIME' => 'other', 'RR_MODE' => null], static function (): void {
+            self::assertInstanceOf(PdoMysqlClient::class, SqlConnectionFactory::create(self::definition('mysql')));
         });
     }
 

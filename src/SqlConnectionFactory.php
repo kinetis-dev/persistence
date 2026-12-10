@@ -21,7 +21,8 @@ use Kinetis\Persistence\Driver\PgsqlAsyncClient;
  * Driver selection ({@see ConnectionDefinition::$driver}):
  *
  * - `auto`: the native async driver when `frankenphp_handle_request()`
- *   exists (FrankenPHP worker mode) or `RR_MODE=http` (RoadRunner), PDO
+ *   exists (FrankenPHP worker mode), `RR_MODE=http` (RoadRunner), or
+ *   `KINETIS_RUNTIME=amphp` (the amphp runtime), PDO
  *   everywhere else, PHP-FPM and AWS Lambda included (see
  *   {@link https://kinetis.dev/docs/persistence.html} for what Lambda needs
  *   before `native` is the right choice there). Native is the measured
@@ -126,14 +127,17 @@ final class SqlConnectionFactory
 
     /**
      * The whole of `auto`: `native` when `frankenphp_handle_request()`
-     * exists or `RR_MODE=http` is set, `pdo` for every other runtime.
-     * Those two signals are the entire rule; no other environment
+     * exists, `RR_MODE=http` is set, or `KINETIS_RUNTIME=amphp` is set (by
+     * the amphp runtime entrypoint), `pdo` for every other runtime.
+     * Those signals are the entire rule; no other environment
      * selects `native` by default, however long its PHP process lives.
      * AWS Lambda gets `pdo` here; a deployment wanting otherwise selects
      * `native` explicitly.
      */
     private static function shouldUseNativeDriverByDefault(): bool
     {
-        return \function_exists('frankenphp_handle_request') || \getenv('RR_MODE') === 'http';
+        return \function_exists('frankenphp_handle_request')
+            || \getenv('RR_MODE') === 'http'
+            || \getenv('KINETIS_RUNTIME') === 'amphp';
     }
 }
