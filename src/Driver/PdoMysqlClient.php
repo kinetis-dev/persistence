@@ -184,10 +184,8 @@ final class PdoMysqlClient implements MysqlLink, PrefersPreparedStatements, Repo
 
         if ($this->options->compression === true) {
             // \Pdo\Mysql::ATTR_*, not the equivalent PDO::MYSQL_ATTR_*
-            // constants: the two carry identical values, the older form
-            // is deprecated as of PHP 8.5, and \Pdo\Mysql resolves on
-            // this package's PHP 8.4 floor, so the new form needs no
-            // version gate.
+            // constants: the two carry identical values and the older
+            // form is deprecated as of PHP 8.5.
             $attributes[\Pdo\Mysql::ATTR_COMPRESS] = true;
         }
 
