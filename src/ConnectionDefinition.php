@@ -40,11 +40,13 @@ final readonly class ConnectionDefinition
         // still refuses whatever arrives at runtime.
         // @phpstan-ignore function.alreadyNarrowedType
         if (!\in_array($dialect, ['mysql', 'pgsql'], true)) {
+            /** @psalm-suppress NoValue Runtime guard below the @param type. */
             throw new InvalidArgumentException("ConnectionDefinition \$dialect must be \"mysql\" or \"pgsql\", got \"{$dialect}\".");
         }
 
         // @phpstan-ignore function.alreadyNarrowedType
         if (!\in_array($driver, ['auto', 'native', 'pdo'], true)) {
+            /** @psalm-suppress NoValue Runtime guard below the @param type. */
             throw new InvalidArgumentException(
                 "ConnectionDefinition \$driver must be \"auto\", \"native\", or \"pdo\", got \"{$driver}\".",
             );

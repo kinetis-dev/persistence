@@ -14,11 +14,11 @@
         "revolt/event-loop": "^1.1.0"
     },
     "require-dev": {
-        "infection/infection": "^0.35.15",
+        "infection/infection": "^0.35.16",
         "kinetis/framework": "dev-main",
         "phpstan/phpstan": "^2.4.0",
-        "phpunit/phpunit": "^13.5.2",
-        "vimeo/psalm": "^7.38.0"
+        "phpunit/phpunit": "^13.5.4",
+        "vimeo/psalm": "^7.45.1"
     },
     "suggest": {
         "ext-mysqli": "Needed by the native MySQL driver (Kinetis\\Persistence\\Driver\\MysqliAsyncClient), the auto driver's choice under the amphp runtime, FrankenPHP worker mode and RoadRunner.",
