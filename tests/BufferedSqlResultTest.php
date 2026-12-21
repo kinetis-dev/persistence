@@ -20,6 +20,26 @@ final class BufferedSqlResultTest extends TestCase
         self::assertNull($result->fetchRow());
     }
 
+    /**
+     * Iterating twice, or interleaved, reads every row with its list key
+     * each time.
+     */
+    public function test_every_iteration_reads_the_whole_set_from_the_first_row(): void
+    {
+        $result = new BufferedSqlResult([['n' => 1], ['n' => 2]], 2, 1);
+        $outer = [];
+
+        foreach ($result as $i => $row) {
+            $outer[$i] = [$row, \iterator_to_array($result)];
+        }
+
+        self::assertSame([
+            0 => [['n' => 1], [['n' => 1], ['n' => 2]]],
+            1 => [['n' => 2], [['n' => 1], ['n' => 2]]],
+        ], $outer);
+        self::assertSame([['n' => 1], ['n' => 2]], \iterator_to_array($result));
+    }
+
     public function test_metadata_accessors_return_what_was_captured(): void
     {
         $result = new BufferedSqlResult([], 3, null, 42);

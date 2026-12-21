@@ -12,6 +12,7 @@ use Kinetis\Persistence\Exception\ConnectionException;
 use Kinetis\Persistence\Exception\QueryException;
 use Kinetis\Persistence\Exception\TransactionException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Revolt\EventLoop;
 use Throwable;
 
 /**
@@ -89,6 +90,57 @@ final class NativeDriversTest extends DriverCase
 
         self::assertCount(30, $results);
         self::assertSame([7], \array_values(\array_unique($results)));
+        $db->close();
+    }
+
+    /**
+     * Queries in flight on separate connections at once are each reaped
+     * with their own outcome, whichever order the server answers them
+     * in: one failing at the server fails only its own caller, and every
+     * connection goes back to work afterwards.
+     */
+    public function test_mysqli_reaps_concurrent_queries_on_separate_connections_with_their_own_outcomes(): void
+    {
+        $db = new MysqliAsyncClient(...self::mysqlArgs());
+        $outcomes = [];
+        $tasks = [
+            'slow' => static fn (): mixed => $db->query("SELECT SLEEP(0.05) AS s, 'slow' AS v, CONNECTION_ID() AS c")->fetchRow(),
+            'failing' => static fn (): mixed => $db->query('SELECT broken syntax FROM'),
+            'bound' => static fn (): mixed => $db->execute('SELECT ? AS v, CONNECTION_ID() AS c', ["it's bound"])->fetchRow(),
+            'fast' => static fn (): mixed => $db->query("SELECT 'fast' AS v, CONNECTION_ID() AS c")->fetchRow(),
+        ];
+
+        foreach ($tasks as $name => $task) {
+            $fiber = new \Fiber(static function () use ($task, $name, &$outcomes): void {
+                try {
+                    $outcomes[$name] = $task();
+                } catch (Throwable $e) {
+                    $outcomes[$name] = $e;
+                }
+            });
+            $fiber->start();
+        }
+
+        EventLoop::run();
+
+        // The three quick ones settle in whatever order the server
+        // answers them; the sleeping one is still in flight after them.
+        self::assertSame('slow', \array_key_last($outcomes));
+        self::assertEqualsCanonicalizing(['slow', 'failing', 'bound', 'fast'], \array_keys($outcomes));
+        self::assertInstanceOf(QueryException::class, $outcomes['failing']);
+        self::assertSame('SELECT broken syntax FROM', $outcomes['failing']->getQuery());
+        self::assertSame(1064, $outcomes['failing']->getCode());
+        self::assertSame('slow', $outcomes['slow']['v']);
+        self::assertSame("it's bound", $outcomes['bound']['v']);
+        self::assertSame('fast', $outcomes['fast']['v']);
+        self::assertCount(3, \array_unique([$outcomes['slow']['c'], $outcomes['bound']['c'], $outcomes['fast']['c']]));
+        self::assertSame(
+            [1, 1, 1, 1],
+            self::concurrently(\array_fill(0, 4, static fn (): mixed => $db->query('SELECT 1 AS one')->fetchRow()['one'])),
+        );
+        // Every settled query took its connection out of the list the
+        // next poll tick would hand mysqli_poll().
+        self::assertSame([], new \ReflectionProperty($db, 'polled')->getValue($db));
         $db->close();
     }
 

@@ -40,6 +40,9 @@ final class SqlParamInterpolator
      * the server unchanged) and read the same outcome's values straight
      * into their binder.
      *
+     * MysqliAsyncClient writes the same join out itself, so its escaping
+     * encoder needs no closure over its connection per call.
+     *
      * No check of its own: $query is already keyed, counted and typed,
      * which is what lets the encoder's arms be the five bindable kinds
      * and nothing else.
@@ -49,12 +52,13 @@ final class SqlParamInterpolator
      */
     public static function render(PreflightedQuery $query, Closure $encode): string
     {
+        // Indexed rather than shifted off a copy: one segment more than
+        // there are values, each value between two of them.
         $segments = $query->segments;
-        $out = \array_shift($segments) ?? '';
+        $out = $segments[0] ?? '';
 
-        // One segment per placeholder is left, in placeholder order.
-        foreach ($segments as $index => $segment) {
-            $out .= $encode($query->values[$index], $index) . $segment;
+        foreach ($query->values as $index => $value) {
+            $out .= $encode($value, $index) . $segments[$index + 1];
         }
 
         return $out;
@@ -149,6 +153,7 @@ final class SqlParamInterpolator
      * of any prepare, interpolation or dispatch.
      *
      * @param array<array-key, mixed> $params
+     * @phpstan-assert list<mixed> $params
      */
     public static function assertPositionalKeys(array $params, string $sql = ''): void
     {
@@ -192,13 +197,12 @@ final class SqlParamInterpolator
      *
      * A rejection names the position and the type, never the value.
      *
-     * @param array<array-key, mixed> $params
-     * @return list<null|bool|int|float|string> The same values, in the
-     *     same order, typed to the contract they were just held to.
+     * @param list<mixed> $params already held to assertPositionalKeys()
+     * @return list<null|bool|int|float|string> $params itself, typed to
+     *     the contract it was just held to.
      */
     public static function assertBindableValues(array $params, SqlDialect $dialect, string $sql = ''): array
     {
-        $values = [];
         $index = 0;
 
         foreach ($params as $value) {
@@ -225,10 +229,9 @@ final class SqlParamInterpolator
                 ), $sql);
             }
 
-            $values[] = $value;
             $index++;
         }
 
-        return $values;
+        return $params;
     }
 }

@@ -4,19 +4,19 @@ declare(strict_types=1);
 
 namespace Kinetis\Persistence\Driver;
 
+use Closure;
 use Kinetis\Persistence\Contract\SqlResult;
 use PgSql\Connection;
 use PgSql\Result;
-use Revolt\EventLoop;
 use Socket;
 use Throwable;
 
 /**
  * Per-connection state for {@see PgsqlAsyncClient}: the libpq handle, its
  * exported socket and the ext-sockets view of that same descriptor, the
- * two Revolt watchers created (disabled) at connect time, the Suspension
- * of whichever Fiber is currently awaiting a result on it, and what the
- * statement in flight has produced so far.
+ * two Revolt watchers created (disabled) at connect time, the callback
+ * that settles the caller of the statement in flight, and what that
+ * statement has produced so far.
  *
  * Two watchers, because a statement moves in two directions. A parameter
  * larger than libpq's output buffer leaves bytes queued after dispatch,
@@ -30,8 +30,13 @@ use Throwable;
  */
 final class PgsqlAsyncConnection
 {
-    /** @var EventLoop\Suspension<SqlResult>|null */
-    public ?EventLoop\Suspension $suspension = null;
+    /**
+     * Settles the caller of the statement in flight with its result or
+     * failure; null while no statement is in flight.
+     *
+     * @var (Closure(SqlResult|Throwable): void)|null
+     */
+    public ?Closure $settle = null;
 
     public bool $broken = false;
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kinetis\Persistence\Driver;
 
+use ArrayIterator;
 use IteratorAggregate;
 use Kinetis\Persistence\Contract\SqlResult;
 use Traversable;
@@ -29,10 +30,15 @@ final class BufferedSqlResult implements SqlResult, IteratorAggregate
         private readonly int|string|null $lastInsertId = null,
     ) {}
 
+    /**
+     * Each call iterates the rows from the first, independently of
+     * fetchRow()'s cursor and of any other iteration: an ArrayIterator
+     * over the buffered list rather than a Generator stepping through it.
+     */
     #[\Override]
     public function getIterator(): Traversable
     {
-        yield from $this->rows;
+        return new ArrayIterator($this->rows);
     }
 
     #[\Override]

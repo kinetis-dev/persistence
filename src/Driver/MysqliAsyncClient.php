@@ -6,6 +6,7 @@ namespace Kinetis\Persistence\Driver;
 
 use Closure;
 use Kinetis\Persistence\ConnectionOptions;
+use Kinetis\Persistence\Contract\ExecutesBatches;
 use Kinetis\Persistence\Contract\MysqlLink;
 use Kinetis\Persistence\Contract\MysqlTransaction;
 use Kinetis\Persistence\Contract\ReportsDatabaseIdentity;
@@ -75,7 +76,7 @@ use Throwable;
  * construction, against the connection's actual charset, which this
  * client always sets explicitly (utf8mb4 unless configured otherwise).
  */
-final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDatabaseIdentity
+final class MysqliAsyncClient implements MysqlLink, ExecutesBatches, ReportsJsonDepth, ReportsDatabaseIdentity
 {
     private const int POLL_BLOCK_MICROSECONDS = 1000;
 
@@ -98,14 +99,24 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
 
     /**
      * In-flight queries, keyed by spl_object_id of the connection: the
-     * Suspension waiting on the result, the connection itself for
-     * mysqli_poll(), and the SQL, kept because reaping is where the
-     * server's answer arrives, and a failure there has to carry the
-     * statement it belongs to.
+     * callback that settles the statement's caller with its result or
+     * failure, and the SQL, kept because reaping is where the server's
+     * answer arrives, and a failure there has to carry the statement it
+     * belongs to.
      *
-     * @var array<int, array{EventLoop\Suspension<SqlResult>, mysqli, string}>
+     * @var array<int, array{Closure(SqlResult|Throwable): void, string}>
      */
     private array $pending = [];
+
+    /**
+     * The connection of each in-flight query, under the same key as its
+     * `$pending` entry and added and removed with it: the list every
+     * poll tick hands mysqli_poll(), kept here rather than rebuilt from
+     * `$pending` on every tick.
+     *
+     * @var array<int, mysqli>
+     */
+    private array $polled = [];
 
     /**
      * @var array<int, true> Connections whose in-flight query failed at
@@ -219,7 +230,7 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
     {
         $this->transactions->assertNone();
 
-        return $this->runPooled($sql, fn (mysqli $connection): SqlResult => $this->queryOn($connection, $sql));
+        return $this->runPooled($sql, null);
     }
 
     #[\Override]
@@ -232,10 +243,49 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
         // the contract.
         $query = $this->preflight->run($sql, $params);
 
-        return $this->runPooled(
-            $sql,
-            fn (mysqli $connection): SqlResult => $this->queryOn($connection, $this->render($connection, $query)),
+        return $this->runPooled($sql, $query);
+    }
+
+    /**
+     * One Fiber keeps up to maxConnections statements in flight; see
+     * {@see StatementBatch} for how the pool is shared while it does.
+     */
+    #[\Override]
+    public function executeAll(array $statements): array
+    {
+        $this->transactions->assertNone();
+
+        $queries = [];
+
+        foreach ($statements as [$sql, $params]) {
+            $queries[] = $this->preflight->run($sql, $params);
+        }
+
+        if ($queries === []) {
+            return [];
+        }
+
+        /** @var StatementBatch<mysqli> $batch */
+        $batch = new StatementBatch(
+            $queries,
+            $this->instrumentation,
+            'mysql',
+            'MySQL',
+            $this->tryAcquire(...),
+            $this->acquire(...),
+            function (mysqli $connection, PreflightedQuery $query, Closure $settle): void {
+                $this->send($connection, $this->render($connection, $query), $settle);
+            },
+            fn (mysqli $connection): bool => !$this->closed
+                && !isset($this->broken[\spl_object_id($connection)])
+                && $this->waiters->isEmpty(),
+            function (mysqli $connection): void {
+                $this->release($connection);
+            },
+            $this->abort(...),
         );
+
+        return $batch->run();
     }
 
     #[\Override]
@@ -300,11 +350,11 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
 
     /**
      * Acquire → run → release, with the one-retry policy for
-     * dispatch-phase deaths of pooled connections.
-     *
-     * @param Closure(mysqli): SqlResult $operation
+     * dispatch-phase deaths of pooled connections. Runs $sql as it is,
+     * or $query rendered on the acquired connection when execute()
+     * passed one.
      */
-    private function runPooled(string $sql, Closure $operation): SqlResult
+    private function runPooled(string $sql, ?PreflightedQuery $query): SqlResult
     {
         $token = $this->instrumentation->queryDispatched('mysql', $sql);
 
@@ -317,7 +367,7 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
                 $this->instrumentation->queryServerStarted($token);
 
                 try {
-                    $result = $operation($connection);
+                    $result = $this->queryOn($connection, $query === null ? $sql : $this->render($connection, $query));
                     $this->instrumentation->queryReaped($token, null);
 
                     return $result;
@@ -347,6 +397,26 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
      */
     public function queryOn(mysqli $connection, string $sql): SqlResult
     {
+        $suspension = EventLoop::getSuspension();
+        $this->send($connection, $sql, static function (SqlResult|Throwable $outcome) use ($suspension): void {
+            $outcome instanceof Throwable ? $suspension->throw($outcome) : $suspension->resume($outcome);
+        });
+
+        /** @var SqlResult */
+        return $suspension->suspend();
+    }
+
+    /**
+     * Dispatches $sql on an already-acquired connection without waiting:
+     * $settle receives the result or the reap-phase failure once
+     * mysqli_poll() reports it, from whichever callback reaps it. A
+     * dispatch-phase failure throws here instead, before anything is
+     * registered.
+     *
+     * @param Closure(SqlResult|Throwable): void $settle
+     */
+    private function send(mysqli $connection, string $sql, Closure $settle): void
+    {
         if ($this->closed) {
             throw new ConnectionException(self::CLOSED_MESSAGE);
         }
@@ -361,12 +431,10 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
             throw $this->dispatchFailure($connection, $sql, null);
         }
 
-        $suspension = EventLoop::getSuspension();
-        $this->pending[\spl_object_id($connection)] = [$suspension, $connection, $sql];
+        $id = \spl_object_id($connection);
+        $this->pending[$id] = [$settle, $sql];
+        $this->polled[$id] = $connection;
         $this->enablePolling();
-
-        /** @var SqlResult */
-        return $suspension->suspend();
     }
 
     /**
@@ -430,10 +498,16 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
      */
     private function render(mysqli $connection, PreflightedQuery $query): string
     {
-        // The pre-flight the caller already passed is why these arms are
-        // the whole set and the last one is a string.
-        return SqlParamInterpolator::render($query, static function (null|bool|int|float|string $value) use ($connection): string {
-            return match (true) {
+        // SqlParamInterpolator::render()'s join, written out here so the
+        // encoder needs no closure over $connection per call: one segment
+        // more than there are values, each value between two of them.
+        $segments = $query->segments;
+        $sql = $segments[0] ?? '';
+
+        foreach ($query->values as $index => $value) {
+            // The pre-flight the caller already passed is why these arms
+            // are the whole set and the last one is a string.
+            $sql .= match (true) {
                 $value === null => 'NULL',
                 \is_bool($value) => $value ? '1' : '0',
                 \is_int($value) => (string) $value,
@@ -443,8 +517,34 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
                 // ({@see SqlParamInterpolator::encodeFloat()}).
                 \is_float($value) => SqlParamInterpolator::encodeFloat($value),
                 default => "'" . $connection->real_escape_string($value) . "'",
-            };
-        });
+            } . $segments[$index + 1];
+        }
+
+        return $sql;
+    }
+
+    /**
+     * A connection without waiting for one: idle, or newly opened while
+     * the pool has room. Null while another Fiber is already waiting, so
+     * a batch never takes a connection ahead of it.
+     */
+    private function tryAcquire(): ?mysqli
+    {
+        if ($this->closed) {
+            throw new ConnectionException(self::CLOSED_MESSAGE);
+        }
+
+        if (!$this->waiters->isEmpty()) {
+            return null;
+        }
+
+        $connection = \array_pop($this->idle);
+
+        if ($connection !== null) {
+            return $connection;
+        }
+
+        return \count($this->connections) < $this->options->maxConnections ? $this->connect() : null;
     }
 
     private function acquire(): mysqli
@@ -526,7 +626,7 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
         $this->idle = \array_values(\array_filter($this->idle, static fn (mysqli $pooled): bool => $pooled !== $connection));
 
         $pending = $this->pending[$id] ?? null;
-        unset($this->pending[$id]);
+        unset($this->pending[$id], $this->polled[$id]);
         $this->disablePollTimerIfIdle();
 
         try {
@@ -540,7 +640,7 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
             // here can never reach one this method is about to close.
             // The statement may well have run, so what the server did
             // with it is reported unknown rather than failed.
-            $pending[0]->throw(new ConnectionException(self::ABORTED_MESSAGE));
+            $pending[0](new ConnectionException(self::ABORTED_MESSAGE));
         }
 
         if (!$this->waiters->isEmpty()) {
@@ -654,7 +754,7 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
             return;
         }
 
-        $links = $this->pendingConnections();
+        $links = $this->polled;
         $read = $error = $reject = $links;
 
         try {
@@ -694,19 +794,7 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
         $this->disablePollTimerIfIdle();
     }
 
-    /** @return list<mysqli> */
-    private function pendingConnections(): array
-    {
-        $links = [];
-
-        foreach ($this->pending as [, $connection]) {
-            $links[] = $connection;
-        }
-
-        return $links;
-    }
-
-    /** @param list<mysqli> $links */
+    /** @param array<int, mysqli> $links */
     private function failAll(array $links, Throwable $exception): void
     {
         foreach ($links as $connection) {
@@ -730,20 +818,20 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
             return;
         }
 
-        unset($this->pending[$id]);
-        [$suspension, , $sql] = $entry;
+        unset($this->pending[$id], $this->polled[$id]);
+        [$settle, $sql] = $entry;
 
         try {
             /** @var \mysqli_result|bool $result reap_async_query() returns true for queries without result sets; some stubs type only mysqli_result|false. */
             $result = $connection->reap_async_query();
         } catch (mysqli_sql_exception $e) {
-            $suspension->throw($this->reapFailure($connection, $e->getMessage(), $sql, $e));
+            $settle($this->reapFailure($connection, $e->getMessage(), $sql, $e));
 
             return;
         }
 
         if ($result === false) {
-            $suspension->throw($this->reapFailure(
+            $settle($this->reapFailure(
                 $connection,
                 $connection->error !== '' ? $connection->error : 'Query failed',
                 $sql,
@@ -774,12 +862,12 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
             // result set left on it fails every later borrower with
             // "commands out of sync", and nothing ever clears that.
             $this->broken[$id] = true;
-            $suspension->throw(new QueryException(self::ONE_RESULT_MESSAGE, $sql));
+            $settle(new QueryException(self::ONE_RESULT_MESSAGE, $sql));
 
             return;
         }
 
-        $suspension->resume($buffered);
+        $settle($buffered);
     }
 
     private function failPending(mysqli $connection, Throwable $exception): void
@@ -791,8 +879,8 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
             return;
         }
 
-        unset($this->pending[$id]);
+        unset($this->pending[$id], $this->polled[$id]);
         $this->broken[$id] = true;
-        $entry[0]->throw($exception);
+        $entry[0]($exception);
     }
 }

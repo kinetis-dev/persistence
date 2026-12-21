@@ -22,7 +22,8 @@ use Kinetis\Persistence\Driver\PgsqlAsyncClient;
  *
  * - `auto`: the native async driver when `frankenphp_handle_request()`
  *   exists (FrankenPHP worker mode), `RR_MODE=http` (RoadRunner), or
- *   `KINETIS_RUNTIME=amphp` (the amphp runtime), PDO
+ *   `KINETIS_RUNTIME` is {@see RESIDENT_EVENT_LOOP_RUNTIME} (a resident
+ *   event-loop server: the Kinetis HTTP server or the AMPHP runtime), PDO
  *   everywhere else, PHP-FPM and AWS Lambda included (see
  *   {@link https://kinetis.dev/docs/persistence.html} for what Lambda needs
  *   before `native` is the right choice there). Native is the measured
@@ -50,6 +51,16 @@ use Kinetis\Persistence\Driver\PgsqlAsyncClient;
  */
 final class SqlConnectionFactory
 {
+    /**
+     * The `KINETIS_RUNTIME` value a resident event-loop server sets before
+     * it boots the application: one long-lived process serving many
+     * requests at once on the Revolt loop. Under it, `auto` selects the
+     * native driver, and kinetis/database-bridge warms each pool to its
+     * full size by default, since a lazy blocking connect would stall
+     * every request in flight.
+     */
+    public const string RESIDENT_EVENT_LOOP_RUNTIME = 'resident-event-loop';
+
     public static function create(
         ConnectionDefinition $definition,
         ?SqlInstrumentation $instrumentation = null,
@@ -127,8 +138,8 @@ final class SqlConnectionFactory
 
     /**
      * The whole of `auto`: `native` when `frankenphp_handle_request()`
-     * exists, `RR_MODE=http` is set, or `KINETIS_RUNTIME=amphp` is set (by
-     * the amphp runtime entrypoint), `pdo` for every other runtime.
+     * exists, `RR_MODE=http` is set, or `KINETIS_RUNTIME` is
+     * {@see RESIDENT_EVENT_LOOP_RUNTIME}, `pdo` for every other runtime.
      * Those signals are the entire rule; no other environment
      * selects `native` by default, however long its PHP process lives.
      * AWS Lambda gets `pdo` here; a deployment wanting otherwise selects
@@ -138,6 +149,6 @@ final class SqlConnectionFactory
     {
         return \function_exists('frankenphp_handle_request')
             || \getenv('RR_MODE') === 'http'
-            || \getenv('KINETIS_RUNTIME') === 'amphp';
+            || \getenv('KINETIS_RUNTIME') === self::RESIDENT_EVENT_LOOP_RUNTIME;
     }
 }

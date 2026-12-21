@@ -6,6 +6,7 @@ namespace Kinetis\Persistence\Driver;
 
 use Closure;
 use Kinetis\Persistence\ConnectionOptions;
+use Kinetis\Persistence\Contract\ExecutesBatches;
 use Kinetis\Persistence\Contract\PostgresLink;
 use Kinetis\Persistence\Contract\PostgresTransaction;
 use Kinetis\Persistence\Contract\ReportsDatabaseIdentity;
@@ -37,7 +38,7 @@ use Throwable;
  * - **Dispatch** puts libpq in nonblocking mode first
  *   ({@see setNonBlocking()}), so a parameter larger than its output
  *   buffer leaves bytes queued instead of flushing them synchronously.
- *   Both watchers push those out ({@see await()}), since the server
+ *   Both watchers push those out ({@see arm()}), since the server
  *   talks back while a statement is still going out.
  * - **Disposal** shuts the transport down under libpq
  *   ({@see abort()}) rather than draining, cancelling or resetting, all
@@ -62,7 +63,7 @@ use Throwable;
  * RoadRunner) where connections outlive requests; under PHP-FPM prefer
  * {@see PdoPgsqlClient} via SqlConnectionFactory's driver selection.
  */
-final class PgsqlAsyncClient implements PostgresLink, ReportsJsonDepth, ReportsDatabaseIdentity
+final class PgsqlAsyncClient implements PostgresLink, ExecutesBatches, ReportsJsonDepth, ReportsDatabaseIdentity
 {
     private const string ABORTED_MESSAGE = 'The Postgres connection was closed with a statement in flight; whether the server ran it is unknown';
 
@@ -194,6 +195,49 @@ final class PgsqlAsyncClient implements PostgresLink, ReportsJsonDepth, ReportsD
         );
     }
 
+    /**
+     * One Fiber keeps up to maxConnections statements in flight; see
+     * {@see StatementBatch} for how the pool is shared while it does.
+     */
+    #[\Override]
+    public function executeAll(array $statements): array
+    {
+        $this->transactions->assertNone();
+
+        $queries = [];
+
+        foreach ($statements as [$sql, $params]) {
+            $queries[] = $this->preflight->run($sql, $params);
+        }
+
+        if ($queries === []) {
+            return [];
+        }
+
+        /** @var StatementBatch<PgsqlAsyncConnection> $batch */
+        $batch = new StatementBatch(
+            $queries,
+            $this->instrumentation,
+            'postgresql',
+            'Postgres',
+            $this->tryAcquire(...),
+            $this->acquire(...),
+            $this->sendExecute(...),
+            fn (PgsqlAsyncConnection $connection): bool => !$this->closed
+                && !$connection->broken
+                && !$connection->protocolBusy
+                && $this->waiters->isEmpty(),
+            function (PgsqlAsyncConnection $connection): void {
+                $this->release($connection);
+            },
+            function (PgsqlAsyncConnection $connection): void {
+                $this->abort($connection);
+            },
+        );
+
+        return $batch->run();
+    }
+
     #[\Override]
     public function databaseIdentity(): string
     {
@@ -310,6 +354,48 @@ final class PgsqlAsyncClient implements PostgresLink, ReportsJsonDepth, ReportsD
     /** @internal Also used by {@see PgsqlAsyncTransaction}. */
     public function queryOn(PgsqlAsyncConnection $connection, string $sql): SqlResult
     {
+        $suspension = EventLoop::getSuspension();
+        $this->sendQuery($connection, $sql, self::resuming($suspension));
+
+        /** @var SqlResult */
+        return $suspension->suspend();
+    }
+
+    /**
+     * @internal Also used by {@see PgsqlAsyncTransaction}, whose own
+     *     pre-flight has already settled $query.
+     */
+    public function executeOn(PgsqlAsyncConnection $connection, PreflightedQuery $query): SqlResult
+    {
+        $suspension = EventLoop::getSuspension();
+        $this->sendExecute($connection, $query, self::resuming($suspension));
+
+        /** @var SqlResult */
+        return $suspension->suspend();
+    }
+
+    /**
+     * The settle callback of a caller that suspends until its one
+     * statement finishes.
+     *
+     * @param EventLoop\Suspension<mixed> $suspension
+     * @return Closure(SqlResult|Throwable): void
+     */
+    private static function resuming(EventLoop\Suspension $suspension): Closure
+    {
+        return static function (SqlResult|Throwable $outcome) use ($suspension): void {
+            $outcome instanceof Throwable ? $suspension->throw($outcome) : $suspension->resume($outcome);
+        };
+    }
+
+    /**
+     * Dispatches $sql without waiting; see {@see arm()} for how $settle
+     * is reached. A dispatch-phase failure throws here instead.
+     *
+     * @param Closure(SqlResult|Throwable): void $settle
+     */
+    private function sendQuery(PgsqlAsyncConnection $connection, string $sql, Closure $settle): void
+    {
         $this->assertOpen();
         $this->setNonBlocking($connection, $sql);
 
@@ -319,14 +405,16 @@ final class PgsqlAsyncClient implements PostgresLink, ReportsJsonDepth, ReportsD
             throw $this->dispatchFailure($connection, $sql);
         }
 
-        return $this->await($connection, $sql, $sent === true);
+        $this->arm($connection, $sql, $sent === true, $settle);
     }
 
     /**
-     * @internal Also used by {@see PgsqlAsyncTransaction}, whose own
-     *     pre-flight has already settled $query.
+     * {@see sendQuery()} for a pre-flighted execute(), with real
+     * server-side parameters.
+     *
+     * @param Closure(SqlResult|Throwable): void $settle
      */
-    public function executeOn(PgsqlAsyncConnection $connection, PreflightedQuery $query): SqlResult
+    private function sendExecute(PgsqlAsyncConnection $connection, PreflightedQuery $query, Closure $settle): void
     {
         $this->assertOpen();
         $this->setNonBlocking($connection, $query->sql);
@@ -357,7 +445,7 @@ final class PgsqlAsyncClient implements PostgresLink, ReportsJsonDepth, ReportsD
             throw $this->dispatchFailure($connection, $query->sql);
         }
 
-        return $this->await($connection, $query->sql, $sent === true);
+        $this->arm($connection, $query->sql, $sent === true, $settle);
     }
 
     /**
@@ -386,10 +474,11 @@ final class PgsqlAsyncClient implements PostgresLink, ReportsJsonDepth, ReportsD
     }
 
     /**
-     * Suspends the calling Fiber until the statement's result arrives.
-     * $flushed is what dispatch reported: true when libpq pushed the
-     * whole statement out, so results can be read straight away, and
-     * false when bytes are still queued.
+     * Arms the connection's watchers for the statement just dispatched;
+     * $settle receives its result or failure from whichever watcher
+     * callback finishes it. $flushed is what dispatch reported: true
+     * when libpq pushed the whole statement out, so results can be read
+     * straight away, and false when bytes are still queued.
      *
      * Queued output is waited on in both directions, which is libpq's
      * own rule for it: readable and writable both continue the flush,
@@ -398,22 +487,21 @@ final class PgsqlAsyncClient implements PostgresLink, ReportsJsonDepth, ReportsD
      * NOTIFY traffic reaches a client mid-dispatch), and a client
      * watching only for writability never drains it, so both socket
      * buffers fill and neither side can move.
+     *
+     * @param Closure(SqlResult|Throwable): void $settle
      */
-    private function await(PgsqlAsyncConnection $connection, string $sql, bool $flushed): SqlResult
+    private function arm(PgsqlAsyncConnection $connection, string $sql, bool $flushed, Closure $settle): void
     {
         $connection->protocolBusy = true;
         $connection->sql = $sql;
         $connection->flushing = !$flushed;
-        $connection->suspension = EventLoop::getSuspension();
+        $connection->settle = $settle;
 
         EventLoop::enable($connection->readableId);
 
         if (!$flushed) {
             EventLoop::enable($connection->writableId);
         }
-
-        /** @var SqlResult */
-        return $connection->suspension->suspend();
     }
 
     private function dispatchFailure(PgsqlAsyncConnection $connection, string $sql): Throwable
@@ -465,7 +553,7 @@ final class PgsqlAsyncClient implements PostgresLink, ReportsJsonDepth, ReportsD
      */
     private function onReadable(PgsqlAsyncConnection $connection): void
     {
-        if ($connection->suspension === null) {
+        if ($connection->settle === null) {
             return;
         }
 
@@ -637,21 +725,15 @@ final class PgsqlAsyncClient implements PostgresLink, ReportsJsonDepth, ReportsD
         EventLoop::disable($connection->writableId);
         $connection->flushing = false;
 
-        $suspension = $connection->suspension;
-        $connection->suspension = null;
+        $settle = $connection->settle;
+        $connection->settle = null;
 
-        if ($suspension === null) {
+        if ($settle === null) {
             return;
         }
 
-        if ($error !== null) {
-            $suspension->throw($error);
-
-            return;
-        }
-
-        \assert($result !== null);
-        $suspension->resume($result);
+        \assert($error !== null || $result !== null);
+        $settle($error ?? $result);
     }
 
     private function buildResult(Result $result): BufferedSqlResult
@@ -713,6 +795,30 @@ final class PgsqlAsyncClient implements PostgresLink, ReportsJsonDepth, ReportsD
         unset($row);
 
         return $rows;
+    }
+
+    /**
+     * A connection without queueing for one: idle, or newly opened while
+     * the pool has room, counting attempts still opening. Opening
+     * suspends the calling Fiber until the handshake finishes. Null while
+     * another Fiber is already waiting, so a batch never takes a
+     * connection ahead of it.
+     */
+    private function tryAcquire(): ?PgsqlAsyncConnection
+    {
+        $this->assertOpen();
+
+        if (!$this->waiters->isEmpty()) {
+            return null;
+        }
+
+        $connection = \array_pop($this->idle);
+
+        if ($connection !== null) {
+            return $connection;
+        }
+
+        return \count($this->connections) + \count($this->opening) < $this->options->maxConnections ? $this->open() : null;
     }
 
     private function acquire(): PgsqlAsyncConnection
@@ -792,8 +898,8 @@ final class PgsqlAsyncClient implements PostgresLink, ReportsJsonDepth, ReportsD
 
         EventLoop::cancel($connection->readableId);
         EventLoop::cancel($connection->writableId);
-        $suspension = $connection->suspension;
-        $connection->suspension = null;
+        $settle = $connection->settle;
+        $connection->settle = null;
         $connection->broken = true;
 
         // pg_close() reads every outstanding result before it returns,
@@ -810,7 +916,7 @@ final class PgsqlAsyncClient implements PostgresLink, ReportsJsonDepth, ReportsD
 
         // Settled after the handle is gone, so the Fiber resuming here
         // can never reach one this method is about to close.
-        $suspension?->throw($failure ?? new ConnectionException(self::ABORTED_MESSAGE));
+        $settle?->__invoke($failure ?? new ConnectionException(self::ABORTED_MESSAGE));
 
         $this->wakeWaiter();
     }

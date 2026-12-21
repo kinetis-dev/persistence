@@ -62,19 +62,38 @@ final class SqlConnectionFactoryTest extends TestCase
         });
     }
 
-    public function test_auto_selects_native_under_the_amphp_runtime(): void
+    public function test_auto_selects_native_under_a_resident_event_loop_server(): void
     {
-        self::withEnvironment(['KINETIS_RUNTIME' => 'amphp', 'RR_MODE' => null], static function (): void {
+        self::withEnvironment(['KINETIS_RUNTIME' => SqlConnectionFactory::RESIDENT_EVENT_LOOP_RUNTIME, 'RR_MODE' => null], static function (): void {
             self::assertInstanceOf(MysqliAsyncClient::class, SqlConnectionFactory::create(self::definition('mysql')));
             self::assertInstanceOf(PgsqlAsyncClient::class, SqlConnectionFactory::create(self::definition('pgsql')));
         });
     }
 
-    public function test_auto_selects_pdo_for_another_kinetis_runtime_value(): void
+    #[DataProvider('otherRuntimeValues')]
+    public function test_auto_selects_pdo_for_another_kinetis_runtime_value(string $runtime): void
     {
-        self::withEnvironment(['KINETIS_RUNTIME' => 'other', 'RR_MODE' => null], static function (): void {
+        self::withEnvironment(['KINETIS_RUNTIME' => $runtime, 'RR_MODE' => null], static function (): void {
             self::assertInstanceOf(PdoMysqlClient::class, SqlConnectionFactory::create(self::definition('mysql')));
         });
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function otherRuntimeValues(): iterable
+    {
+        yield 'an unknown value' => ['other'];
+        yield 'a server vendor name' => ['amphp'];
+    }
+
+    /**
+     * Server entrypoints that do not depend on this package set this
+     * value as a literal, so it cannot change without them.
+     */
+    public function test_the_resident_event_loop_runtime_value_is_fixed(): void
+    {
+        self::assertSame('resident-event-loop', SqlConnectionFactory::RESIDENT_EVENT_LOOP_RUNTIME);
     }
 
     /** AWS_LAMBDA_RUNTIME_API is not one of the two signals auto reads. */

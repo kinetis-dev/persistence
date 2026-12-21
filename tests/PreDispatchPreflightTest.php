@@ -17,6 +17,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
 
+use function Kinetis\Persistence\executeAll;
+
 /**
  * Where the parameter pre-flight runs, as distinct from what it decides.
  * {@see SqlParamInterpolatorTest} pins the decisions; these cases pin
@@ -63,6 +65,31 @@ final class PreDispatchPreflightTest extends TestCase
         self::assertSame([], $moments->getArrayCopy(), "{$driver} reported a query it never sent.");
         self::assertNothingWasOpened($driver, $client);
         self::assertFalse($client->isClosed(), "{$driver} closed itself over a refused call.");
+    }
+
+    /**
+     * One refused statement refuses the whole batch before any of it is
+     * sent: the valid statement ahead of it would otherwise connect, and
+     * against this cold client surface a ConnectionException. The PDO
+     * clients take executeAll()'s one-after-another path, held to the
+     * same rule.
+     */
+    #[DataProvider('coldClients')]
+    public function test_a_cold_client_refuses_a_batch_with_one_invalid_statement_before_it_connects(string $driver): void
+    {
+        [$moments, $instrumentation] = $this->recordingInstrumentation();
+        $client = self::coldClient($driver, $instrumentation);
+
+        try {
+            executeAll($client, [['SELECT 1', []], ['SELECT ?, ?', [1]]]);
+            self::fail("Expected {$driver} to refuse the batch.");
+        } catch (QueryException $e) {
+            self::assertSame('Query has 2 "?" placeholders but 1 parameter was given', $e->getMessage());
+        }
+
+        self::assertSame([], executeAll($client, []));
+        self::assertSame([], $moments->getArrayCopy(), "{$driver} reported a query it never sent.");
+        self::assertNothingWasOpened($driver, $client);
     }
 
     /**

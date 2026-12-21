@@ -61,7 +61,8 @@ credentials, `ConnectionOptions` (charset, TLS, connect timeout, pool
 width) and how many connections to open at construction.
 `SqlConnectionFactory::create()` builds the client its driver selection
 names: `native` (mysqli or ext-pgsql async), `pdo`, or `auto`, which
-picks native under the amphp runtime (`KINETIS_RUNTIME=amphp`),
+picks native under the Kinetis HTTP server and the AMPHP runtime
+(`KINETIS_RUNTIME=resident-event-loop`),
 FrankenPHP worker mode or RoadRunner, PDO everywhere else.
 `SqlConnectionFactory::singleSession()` builds a PDO client pinned to
 the first session it opens, which never opens a replacement: the client
@@ -69,6 +70,32 @@ for work that lives in the session, such as a session-scoped advisory
 lock. An ordinary PDO client gives up its session after a failed
 statement or `beginTransaction()` and opens a fresh one on its next
 call, without sending the failed statement again.
+
+## Several statements at once
+
+`executeAll()` runs a batch of independent statements and returns their
+results in statement order:
+
+```php
+use function Kinetis\Persistence\executeAll;
+
+[$order, $items] = executeAll($db, [
+    ['SELECT * FROM orders WHERE id = ?', [$id]],
+    ['SELECT COUNT(*) AS n FROM order_items WHERE order_id = ?', [$id]],
+]);
+```
+
+The native clients implement `Contract\ExecutesBatches`: the statements
+run at once, each on its own pooled connection, and the calling Fiber
+waits for all of them, with no Fiber per statement. On any other link, a
+PDO client or a transaction, they run one after another. On every client
+and transaction of this package, one statement refused by the parameter
+check refuses the batch with nothing sent; a link of another package
+that is neither a `MysqlLink` nor a `PostgresLink` checks each statement
+as it runs it. Every other statement runs whatever happens to the rest,
+and the lowest-index failure is rethrown once all of them have finished. A
+Fiber holding a transaction passes the transaction; the native client
+refuses the batch, as it refuses `execute()`.
 
 ## What the host owns
 

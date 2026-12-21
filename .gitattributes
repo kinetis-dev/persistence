@@ -1,3 +1,5 @@
+/bench export-ignore
+/bench/** export-ignore
 /composer.lock export-ignore
 /phpstan.neon export-ignore
 /phpunit.xml export-ignore
