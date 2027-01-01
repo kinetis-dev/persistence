@@ -97,6 +97,20 @@ and the lowest-index failure is rethrown once all of them have finished. A
 Fiber holding a transaction passes the transaction; the native client
 refuses the batch, as it refuses `execute()`.
 
+## Reads on another link
+
+`Contract\RoutesReads` is the interface of a link that sends lock-free
+reads elsewhere, typically to a read replica: `reader()` returns the
+link the next such read runs on, of the same dialect and never a
+transaction. The caller decides what counts as such a read, and sends
+every other statement through the link itself. A read whose reader
+throws `Exception\ConnectionException` is reported to `readerFailed()`,
+which rethrows the failure or moves the read, and the caller then runs
+it once more on what `reader()` returns. No client of this package
+implements it; `kinetis/database-bridge` builds the read-replica link
+that does, and `kinetis/query-builder` sends its select terminals to
+`reader()`.
+
 ## What the host owns
 
 - **A guard per unit of work.** `TransactionGuard::transaction()`

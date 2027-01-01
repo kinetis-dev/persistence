@@ -157,19 +157,23 @@ final class PdoPgsqlClient implements PostgresLink, PrefersPreparedStatements, R
             $dsn .= ';sslkey=' . $quote((string) $this->options->sslKey);
         }
 
-        if ($this->options->connectTimeout !== null) {
-            $dsn .= ";connect_timeout={$this->options->connectTimeout}";
-        }
-
         if ($this->options->applicationName !== null) {
             $dsn .= ';application_name=' . $quote($this->options->applicationName);
         }
 
+        $attributes = [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_STRINGIFY_FETCHES => false,
+        ];
+
+        // pdo_pgsql appends its own connect_timeout, PDO::ATTR_TIMEOUT or
+        // 30 seconds, after the DSN, and libpq keeps the last value.
+        if ($this->options->connectTimeout !== null) {
+            $attributes[PDO::ATTR_TIMEOUT] = $this->options->connectTimeout;
+        }
+
         try {
-            return new PDO($dsn, $this->user, $this->password, [
-                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-                PDO::ATTR_STRINGIFY_FETCHES => false,
-            ]);
+            return new PDO($dsn, $this->user, $this->password, $attributes);
         } catch (PDOException $e) {
             throw new ConnectionException('Failed to connect to Postgres: ' . $e->getMessage(), 0, $e);
         }
