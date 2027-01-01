@@ -506,7 +506,8 @@ final class PgsqlAsyncClient implements PostgresLink, ExecutesBatches, ReportsJs
 
     private function dispatchFailure(PgsqlAsyncConnection $connection, string $sql): Throwable
     {
-        $message = \pg_last_error($connection->handle) ?: 'Failed to dispatch query';
+        $message = \pg_last_error($connection->handle);
+        $message = $message !== '' ? $message : 'Failed to dispatch query';
 
         if (\pg_connection_status($connection->handle) !== \PGSQL_CONNECTION_OK) {
             $connection->broken = true;
@@ -672,10 +673,12 @@ final class PgsqlAsyncClient implements PostgresLink, ExecutesBatches, ReportsJs
         $connection->resultCount++;
 
         if ($status === \PGSQL_FATAL_ERROR || $status === \PGSQL_BAD_RESPONSE) {
+            $message = \pg_result_error($result);
+            $sqlState = \pg_result_error_field($result, \PGSQL_DIAG_SQLSTATE);
             $connection->resultError ??= new QueryException(
-                \pg_result_error($result) ?: 'Query failed',
+                $message !== false && $message !== '' ? $message : 'Query failed',
                 $connection->sql,
-                sqlState: \pg_result_error_field($result, \PGSQL_DIAG_SQLSTATE) ?: null,
+                sqlState: \is_string($sqlState) && $sqlState !== '' ? $sqlState : null,
             );
 
             return true;
@@ -789,7 +792,8 @@ final class PgsqlAsyncClient implements PostgresLink, ExecutesBatches, ReportsJs
     {
         foreach ($rows as &$row) {
             foreach ($converters as $column => $convert) {
-                $row[$column] = $convert($row[$column]);
+                $cell = $row[$column] ?? null;
+                $row[$column] = $convert(\is_string($cell) ? $cell : null);
             }
         }
         unset($row);

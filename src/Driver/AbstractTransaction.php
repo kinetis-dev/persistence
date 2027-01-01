@@ -410,6 +410,8 @@ abstract class AbstractTransaction implements SqlTransaction, ReportsDatabaseIde
      * which is settled here, whether the statement succeeded or
      * failed, so nothing that follows runs in autocommit believing it is
      * still inside one.
+     *
+     * @param Closure(): SqlResult $statement
      */
     private function dispatch(string $sql, Closure $statement): SqlResult
     {

@@ -517,6 +517,7 @@ final class MysqliAsyncClient implements MysqlLink, ExecutesBatches, ReportsJson
                 // ({@see SqlParamInterpolator::encodeFloat()}).
                 \is_float($value) => SqlParamInterpolator::encodeFloat($value),
                 default => "'" . $connection->real_escape_string($value) . "'",
+            // @phpstan-ignore offsetAccess.notFound (the pre-flight gives one segment more than there are values)
             } . $segments[$index + 1];
         }
 
@@ -823,7 +824,7 @@ final class MysqliAsyncClient implements MysqlLink, ExecutesBatches, ReportsJson
 
         try {
             /** @var \mysqli_result|bool $result reap_async_query() returns true for queries without result sets; some stubs type only mysqli_result|false. */
-            $result = $connection->reap_async_query();
+            $result = $connection->reap_async_query(); // @phpstan-ignore varTag.type (PHPStan's stub omits the true the extension returns)
         } catch (mysqli_sql_exception $e) {
             $settle($this->reapFailure($connection, $e->getMessage(), $sql, $e));
 

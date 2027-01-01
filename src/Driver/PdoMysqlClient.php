@@ -76,7 +76,9 @@ final class PdoMysqlClient implements MysqlLink, PrefersPreparedStatements, Repo
     #[\Override]
     public function jsonDepth(): int
     {
-        return JsonDepth::mysql((string) $this->connection()->getAttribute(PDO::ATTR_SERVER_VERSION));
+        $version = $this->connection()->getAttribute(PDO::ATTR_SERVER_VERSION);
+
+        return JsonDepth::mysql(\is_string($version) ? $version : '');
     }
 
     #[\Override]

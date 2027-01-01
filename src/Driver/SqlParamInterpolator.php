@@ -58,6 +58,7 @@ final class SqlParamInterpolator
         $out = $segments[0] ?? '';
 
         foreach ($query->values as $index => $value) {
+            // @phpstan-ignore offsetAccess.notFound (the pre-flight gives one segment more than there are values)
             $out .= $encode($value, $index) . $segments[$index + 1];
         }
 

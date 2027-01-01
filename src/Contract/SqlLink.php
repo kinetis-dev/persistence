@@ -32,6 +32,8 @@ interface SqlLink
      * as a single command and reports only its last result, so such a
      * call there returns that last result and no error. Issue one
      * execute()/query() per statement on every driver.
+     *
+     * @psalm-taint-sink sql $sql
      */
     public function query(string $sql): SqlResult;
 
@@ -56,6 +58,7 @@ interface SqlLink
      * too.
      *
      * @param list<mixed> $params
+     * @psalm-taint-sink sql $sql
      */
     public function execute(string $sql, array $params = []): SqlResult;
 

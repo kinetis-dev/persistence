@@ -135,6 +135,7 @@ final class StatementBatch
                 throw $this->failures[$index];
             }
 
+            // @phpstan-ignore offsetAccess.notFound (every statement has settled, and one without a failure has a result)
             $results[] = $this->results[$index];
         }
 
@@ -208,6 +209,7 @@ final class StatementBatch
             if ($outcome instanceof Throwable) {
                 $this->fail($index, $outcome);
             } else {
+                // @phpstan-ignore offsetAccess.notFound (a statement keeps its token until it settles)
                 $this->instrumentation->queryReaped($this->tokens[$index], null);
                 unset($this->tokens[$index]);
                 $this->results[$index] = $outcome;
@@ -232,18 +234,21 @@ final class StatementBatch
     private function dispatch(object $connection): void
     {
         $index = $this->takeNext();
-        $this->attempts[$index] = ($this->attempts[$index] ?? 0) + 1;
+        $attempt = ($this->attempts[$index] ?? 0) + 1;
+        $this->attempts[$index] = $attempt;
         // Fires again on a stale-connection retry, marking the second attempt.
+        // @phpstan-ignore offsetAccess.notFound (a statement keeps its token until it settles)
         $this->instrumentation->queryServerStarted($this->tokens[$index]);
 
         try {
+            // @phpstan-ignore offsetAccess.notFound (takeNext() answers an index of $this->queries)
             ($this->send)($connection, $this->queries[$index], function (SqlResult|Throwable $outcome) use ($connection, $index): void {
                 $this->complete($connection, $index, $outcome);
             });
         } catch (StaleConnectionException $e) {
             ($this->release)($connection);
 
-            if ($this->attempts[$index] > 1) {
+            if ($attempt > 1) {
                 $this->fail($index, new ConnectionException("{$this->label} connection lost during dispatch (after retry)", 0, $e));
 
                 return;
@@ -294,6 +299,7 @@ final class StatementBatch
 
     private function fail(int $index, Throwable $failure): void
     {
+        // @phpstan-ignore offsetAccess.notFound (a statement keeps its token until it settles)
         $this->instrumentation->queryReaped($this->tokens[$index], $failure);
         unset($this->tokens[$index]);
         $this->failures[$index] = $failure;
